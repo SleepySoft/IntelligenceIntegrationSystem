@@ -14,6 +14,8 @@ from .schema import (
     validate_industry_analysis_result,
 )
 
+from .prompt_v8 import build_industry_prompt_v8
+
 
 INDUSTRY_BASELINE_PROMPT_VERSION = 1
 INDUSTRY_PROMPT_V2_VERSION = 2
@@ -22,6 +24,7 @@ INDUSTRY_PROMPT_V4_VERSION = 4
 INDUSTRY_PROMPT_V5_VERSION = 5
 INDUSTRY_PROMPT_V6_VERSION = 6
 INDUSTRY_PROMPT_V7_VERSION = 7
+INDUSTRY_PROMPT_V8_VERSION = 8
 INDUSTRY_PRODUCTION_PROMPT_VERSION = INDUSTRY_PROMPT_V2_VERSION
 INDUSTRY_PROMPT_VERSION = INDUSTRY_PROMPT_V7_VERSION
 INDUSTRY_PROTOCOL = "industry_core_subset_levels_v1"
@@ -577,6 +580,13 @@ def build_industry_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY) -> PromptCata
         # v7 从正式 v2 直接派生，只验证长度预算和闭集输出可靠性。
         sampling=False,
     )
+    catalog.register_prompt(
+        INDUSTRY_PROMPT_V8_VERSION,
+        build_industry_prompt_v8(registry),
+        protocol=INDUSTRY_PROTOCOL,
+        sampling=False,
+        shadow_only=True,
+    )
     return catalog
 
 
@@ -597,6 +607,7 @@ __all__ = [
     "INDUSTRY_PROMPT_V5_VERSION",
     "INDUSTRY_PROMPT_V6_VERSION",
     "INDUSTRY_PROMPT_V7_VERSION",
+    "INDUSTRY_PROMPT_V8_VERSION",
     "INDUSTRY_PRODUCTION_PROMPT_VERSION",
     "build_industry_prompt",
     "build_industry_prompt_v2",
@@ -605,6 +616,7 @@ __all__ = [
     "build_industry_prompt_v5",
     "build_industry_prompt_v6",
     "build_industry_prompt_v7",
+    "build_industry_prompt_v8",
     "build_industry_prompt_catalog",
     "validate_industry_core_result",
 ]

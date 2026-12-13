@@ -53,6 +53,7 @@ class PromptSpec:
     text: str
     protocol: str
     sampling: bool = False
+    shadow_only: bool = False
 
 
 class PromptCatalog:
@@ -61,7 +62,7 @@ class PromptCatalog:
     - 版本号全局唯一，注册后不可变；
     - 每个版本必须绑定已注册协议，杜绝"prompt 与校验不匹配"的静默错配；
     - sampling 版本参与生产随机抽样，非 sampling 版本仅供显式选择
-      （人工调试、影子链路、回滚通道）。
+      （人工调试、影子链路、回滚通道）。shadow_only 另外禁止正式链路复用已保存的版本分配。
     """
 
     def __init__(self):
@@ -76,7 +77,8 @@ class PromptCatalog:
         self._protocols[protocol.name] = protocol
 
     def register_prompt(self, version: int, text: str, *,
-                        protocol: str, sampling: bool = False) -> None:
+                        protocol: str, sampling: bool = False,
+                        shadow_only: bool = False) -> None:
         version = int(version)
         if version in self._prompts:
             raise PromptCatalogError(f"duplicate prompt version: {version}")
@@ -85,8 +87,11 @@ class PromptCatalog:
                 f"prompt v{version} 绑定了未注册协议: {protocol!r}")
         if not text or not str(text).strip():
             raise PromptCatalogError(f"prompt v{version} 文本不能为空")
+        if sampling and shadow_only:
+            raise PromptCatalogError(f"prompt v{version} cannot be both sampling and shadow_only")
         self._prompts[version] = PromptSpec(
-            version=version, text=str(text), protocol=protocol, sampling=bool(sampling))
+            version=version, text=str(text), protocol=protocol,
+            sampling=bool(sampling), shadow_only=bool(shadow_only))
 
     def spec_for(self, version: int) -> PromptSpec:
         spec = self._prompts.get(int(version))
@@ -102,6 +107,11 @@ class PromptCatalog:
 
     def has(self, version: int) -> bool:
         return int(version) in self._prompts
+
+    def can_reuse_primary_assignment(self, version: int) -> bool:
+        """保留旧版本黏性，但不让纯影子版本进入正式持久化链路。"""
+        spec = self._prompts.get(int(version))
+        return spec is not None and not spec.shadow_only
 
     def sampling_versions(self) -> list[int]:
         return sorted(spec.version for spec in self._prompts.values() if spec.sampling)

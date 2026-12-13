@@ -3,7 +3,7 @@
 `industry` 是面向公司行动的独立情报域。它复用公共 Event V4 流程、Event Engine、
 Mongo 查询和前端展示，但独立拥有：
 
-- `prompt.py`：行业 Prompt v1–v6、Event Engine 核心子集桥接和协议注册；
+- `prompt.py`：行业 Prompt v1–v8、Event Engine 核心子集桥接和协议注册；
 - `predicates.py`：行业专用公司行动谓词定义及 Registry 注入；
 - `schema.py`：行业分类、八维 RATE 等级词和结果校验；
 - `scoring.py`：决策价值/故事兴趣双轨评分；
@@ -12,10 +12,10 @@ Mongo 查询和前端展示，但独立拥有：
 
 当前正式版本仍为 v2。v2/v2 A/A 首个检查点已于 2026-11-23 以 133 组严格配对完成，分类翻转
 基线为 5.3%；完整结果及与此前 v4/v6 Shadow 的联合解释见
-`doc/prompt_versions/reports/20261112_industry_v2_aa_stability.md`。随后进入 v2/v2/v7 三臂实验：
+`doc/prompt_versions/reports/20261112_industry_v2_aa_stability.md`。其后进行过 v2/v2/v7 三臂实验：
 25% 确定性抽样同时执行 v2 重复组与 v7 候选组。v7 从 v2 直接派生，只增加安全文字预算、闭集
 Schema 和当前事件字段纪律，不继承 v3-v6 的判断语义。设计见
-`doc/prompt_versions/reports/20261123_industry_prompt_v7_output_reliability.md`。v1、v3–v6 保留为历史可选版本。
+`doc/prompt_versions/reports/20261123_industry_prompt_v7_output_reliability.md`。v1、v3–v7 保留为历史可选版本。
 已有 cache 的 v4 分配继续按 v4 完成，但不进入 v2 A/A。v3 保留 v2 对公司行动、经营状态冲击、
 经营相关冲突、可执行产业政策四类信号的
 覆盖和详细 REASON，消除财报边界冲突，并用准入门槛、逐维保守升档和事件优先级取代较长的校准
@@ -31,6 +31,8 @@ Schema 和当前事件字段纪律，不继承 v3-v6 的判断语义。设计见
 cache 污染原因和灰度准入修复见
 `doc/prompt_versions/reports/20261101_industry_v4_v5_shadow_audit.md`；v6 设计与灰度边界见
 `doc/prompt_versions/reports/20261101_industry_prompt_v6_schema_gray.md`。
+
+新影子方案是 v2/v2/v8（25%）；见 [双领域影子实验](../../doc/prompt_versions/reports/20261213_dual_domain_prompt_shadow.md)。
 
 Shadow 实验必须设置稳定的 `experiment_id`。抽样由
 `SHA256(experiment_id + domain_name + UUID)` 确定，重启与重试不会改变分组；

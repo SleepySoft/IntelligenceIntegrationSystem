@@ -313,7 +313,7 @@ python VectorDB/VectorDBBService.py \
 - Prompt 前缀缓存、V48 生产消息布局、无损校验归一化、Client 能力分层和异步 Batch 的
   调查结论见 `doc/20261019_ai_analysis_cache_batch_client_strategy.md`；V48 已启用，文档中
   标为后续方向的能力不得视为现有运行能力。
-- 当前运行时、手工选择与导出目录只保留 v48。旧版本构造器和完整静态文本已清理，
+- 新闻生产仍只抽样 v48；手工选择与导出目录另含纯影子 v54。历史灰度版本的构造器和完整静态文本已清理，
   `doc/prompt_versions/reports/` 仅保留历史灰度依据；不得把报告中版本视为可运行能力。
   缓存中残留的旧版本分配在恢复时会记录 warning、改派 v48 并写回，不阻塞主链。
 

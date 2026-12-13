@@ -15,6 +15,10 @@ from ServiceComponent.intelligence_contracts import NonIntelligenceReason
 from ServiceComponent.prompt_protocols import PromptCatalog, PromptProtocol
 from typing import Any, Mapping
 
+from .prompt_v54 import build_event_v54_prompt
+
+NEWS_SHADOW_PROMPT_VERSION = 54
+
 EXTRACTION_MODE_FULL = "full"
 EXTRACTION_MODE_CORE_SUBSET = "core_subset"
 EXTRACTION_MODE_CORE_SUBSET_LEVELS = "core_subset_levels"
@@ -253,13 +257,17 @@ def build_event_v4_protocols(registry=DEFAULT_EVENT_REGISTRY) -> list[PromptProt
 
 
 def build_event_v4_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY) -> PromptCatalog:
-    """构造只包含当前 v48 的 Event V4 Prompt 目录。"""
+    """构造新闻正式 v48 与影子 v54 的 Prompt 目录。"""
     catalog = PromptCatalog()
     for protocol in build_event_v4_protocols(registry):
         catalog.register_protocol(protocol)
     catalog.register_prompt(
         48, build_event_v48_prompt(registry),
         protocol=EXTRACTION_MODE_CORE_SUBSET_LEVELS_REASON, sampling=True)
+    catalog.register_prompt(
+        NEWS_SHADOW_PROMPT_VERSION, build_event_v54_prompt(registry),
+        protocol=EXTRACTION_MODE_CORE_SUBSET_LEVELS_REASON, sampling=False,
+        shadow_only=True)
     return catalog
 
 
@@ -286,6 +294,11 @@ def build_legacy_compatible_catalog(
             int(version), prompt_text,
             protocol=modes.get(int(version), EXTRACTION_MODE_FULL),
             sampling=int(version) in table,
+            shadow_only=(
+                extra_prompt_versions is None
+                and int(version) == NEWS_SHADOW_PROMPT_VERSION
+                and int(version) not in table
+            ),
         )
     return catalog
 

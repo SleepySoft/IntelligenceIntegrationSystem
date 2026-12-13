@@ -418,13 +418,14 @@ class EventV4PipelinePorts(BasePipelinePorts):
         except (TypeError, ValueError):
             assigned_version = None
         catalog = self._domain_for_context(ctx).prompt_catalog
-        if assigned_version is not None and catalog.has(assigned_version):
+        if (assigned_version is not None
+                and catalog.can_reuse_primary_assignment(assigned_version)):
             appendix[APPENDIX_PROMPT_VERSION] = assigned_version
             original_data[APPENDIX_FIELD] = appendix
             return assigned_version
         if assigned is not None:
             logger.warning(
-                "Ignore unavailable persisted prompt version %r for intelligence %s",
+                "Ignore unavailable/non-primary persisted prompt version %r for intelligence %s",
                 assigned, original_data.get("UUID"),
             )
 

@@ -892,7 +892,7 @@ def test_v4_adapter_core_subset_validation_failure_retries_with_feedback():
     assert ports.statistics["validation_errors"] == 1
 
 
-def test_v4_debug_prompt_catalog_exposes_only_v48():
+def test_v4_debug_prompt_catalog_exposes_v48_and_v54_but_samples_v48_only():
     ports = EventV4PipelinePorts(
         FakeRegistry(FakeContext()), FakeClientManager(),
         archive_repository=FakeArchiveRepository(),
@@ -903,7 +903,7 @@ def test_v4_debug_prompt_catalog_exposes_only_v48():
 
     table = ports.get_transient_prompt_table("news")
 
-    assert set(table) == {48}
+    assert set(table) == {48, 54}
     assert "核心子集" in table[48]
     assert list(ports._prompt_table) == [48]
 

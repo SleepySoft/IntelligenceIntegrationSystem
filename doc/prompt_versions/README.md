@@ -4,11 +4,11 @@
 
 ## 目录
 
-- [`prompts/`](prompts/)：`PromptCatalog` 完成全部章节拼装后的当前 v48 静态文本；
+- [`prompts/`](prompts/)：`PromptCatalog` 完成全部章节拼装后的新闻 v48 / v54 静态文本；
   [`MANIFEST.md`](prompts/MANIFEST.md) 记录协议、抽样状态、长度和 SHA-256。
 - [`reports/`](reports/)：各轮设计、灰度和生产评估报告，按日期及版本命名。
 
-当前运行目录只注册 v48，生产抽样、手工选择和导出均只有该版本。v48 的 system prompt
+新闻正式抽样只有 v48；v54 只用于影子和手工调试。v48 / v54 的 system prompt
 保持静态，正文、当前日期及相似消息由独立 user message 在请求时注入，以维持前缀缓存命中。
 旧版本的可执行构造器和静态文本已经清理；`reports/` 继续保留其设计和灰度结论作为历史依据。
 
@@ -17,9 +17,11 @@
 93.5%→64.5%、首过率 58.1%→25.8%、全链路 Token 增加 45.0%，不能直接生产化。下一轮
 应先引入人工核心标注、参与者守恒校验和困难样本条件触发；该实验未改变当前 v48 生产目录。
 
+参见[新闻 v54 / 行业 v8 的影子实验说明](reports/20261213_dual_domain_prompt_shadow.md)。
+
 ## 更新规则
 
-Prompt 的单一事实源是 `prompts_event_v4.py`。修改 v48 后
+新闻 Prompt 的实现位于 `IntelligenceDomains/news/`，通过 `prompts_event_v4.py` 导出。修改 v48 或 v54 后
 执行：
 
 ```bash

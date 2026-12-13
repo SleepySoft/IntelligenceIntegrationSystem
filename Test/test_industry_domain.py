@@ -17,6 +17,7 @@ from IntelligenceDomains.industry.prompt import (
     INDUSTRY_PROMPT_V5_VERSION,
     INDUSTRY_PROMPT_V6_VERSION,
     INDUSTRY_PROMPT_V7_VERSION,
+    INDUSTRY_PROMPT_V8_VERSION,
     INDUSTRY_V6_CLOSED_SCHEMA_GUARDRAILS,
     INDUSTRY_V7_OUTPUT_RELIABILITY_GUARDRAILS,
     build_industry_prompt,
@@ -103,6 +104,7 @@ def test_industry_factory_registers_own_prompt_schema_scorer_and_no_news_subsyst
         INDUSTRY_PROMPT_V5_VERSION,
         INDUSTRY_PROMPT_V6_VERSION,
         INDUSTRY_PROMPT_V7_VERSION,
+        INDUSTRY_PROMPT_V8_VERSION,
     ]
     assert domain.subsystems.batch is None
     assert domain.subsystems.shadow.enabled is False
@@ -331,7 +333,7 @@ def test_industry_v2_adds_cross_type_evidence_calibration_only_in_gray_prompt():
     catalog = create_domain().prompt_catalog
     assert catalog.protocol_for(1) is catalog.protocol_for(2)
     assert catalog.sampling_versions() == [2]
-    assert catalog.selectable_versions() == [1, 2, 3, 4, 5, 6, 7]
+    assert catalog.selectable_versions() == [1, 2, 3, 4, 5, 6, 7, 8]
 
 
 def test_industry_v3_is_stricter_shorter_and_keeps_detailed_reasoning():
@@ -399,7 +401,7 @@ def test_industry_v6_restarts_from_v4_with_only_closed_schema_guards():
     catalog = create_domain().prompt_catalog
     assert catalog.protocol_for(4) is catalog.protocol_for(6)
     assert catalog.sampling_versions() == [2]
-    assert catalog.selectable_versions() == [1, 2, 3, 4, 5, 6, 7]
+    assert catalog.selectable_versions() == [1, 2, 3, 4, 5, 6, 7, 8]
 
 
 def test_industry_v7_starts_from_v2_and_only_adds_output_reliability_guards():
@@ -447,7 +449,7 @@ def test_industry_v7_starts_from_v2_and_only_adds_output_reliability_guards():
     catalog = create_domain().prompt_catalog
     assert catalog.protocol_for(2) is catalog.protocol_for(7)
     assert catalog.sampling_versions() == [2]
-    assert catalog.selectable_versions() == [1, 2, 3, 4, 5, 6, 7]
+    assert catalog.selectable_versions() == [1, 2, 3, 4, 5, 6, 7, 8]
 
 
 def test_industry_prompt_distinguishes_share_from_growth_and_multiplier():

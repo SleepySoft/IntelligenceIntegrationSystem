@@ -104,11 +104,12 @@ def test_v48_uses_minimal_unambiguous_time_shape():
     assert "不要输出 precision 或 approximate" in EVENT_ANALYSIS_PROMPT_V48
 
 
-def test_only_v48_is_registered_or_exported():
-    assert EVENT_V4_PROMPT_CATALOG.selectable_versions() == [48]
+def test_news_v48_remains_the_only_production_prompt():
+    assert EVENT_V4_PROMPT_CATALOG.selectable_versions() == [48, 54]
     assert EVENT_V4_PROMPT_CATALOG.sampling_versions() == [48]
     assert EVENT_ANALYSIS_PROMPT_TABLE == {48: EVENT_ANALYSIS_PROMPT_V48}
-    assert EVENT_ANALYSIS_EXTRA_PROMPTS == {}
+    assert EVENT_ANALYSIS_EXTRA_PROMPTS == {54: EVENT_V4_PROMPT_CATALOG.text_for(54)}
+    assert EVENT_V4_PROMPT_CATALOG.spec_for(54).shadow_only
 
 
 def test_catalog_and_json_schema_follow_complete_event_registry():

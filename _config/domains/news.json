@@ -1,0 +1,14 @@
+{
+  "subsystems": {
+    "shadow": {
+      "enabled": true,
+      "versions": [
+        54
+      ],
+      "sample_rate": 0.01,
+      "comparison_mode": "same_model",
+      "experiment_id": "news-v48-v54-prompt-20261213",
+      "client_group": null
+    }
+  }
+}

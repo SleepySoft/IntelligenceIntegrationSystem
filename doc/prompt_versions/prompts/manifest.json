@@ -8,10 +8,20 @@
       "file": "v48.txt",
       "protocol": "core_subset_levels_reason",
       "sampling": true,
-      "characters": 21822,
-      "utf8_bytes": 32250,
-      "lines": 268,
-      "sha256": "d5290b43e97aa29792a5f3cef8142a49a564eb326a1ab8e8c0ea17865484ca40"
+      "characters": 22040,
+      "utf8_bytes": 32588,
+      "lines": 271,
+      "sha256": "d78a6af503096f93ce643713a345a1d133fe638206d035ac78525c40663f38ca"
+    },
+    {
+      "version": 54,
+      "file": "v54.txt",
+      "protocol": "core_subset_levels_reason",
+      "sampling": false,
+      "characters": 10240,
+      "utf8_bytes": 17742,
+      "lines": 129,
+      "sha256": "6beed46061caaedb93aca91eb36024daa0bbabfb3b41b299310f7c13e4b452c4"
     }
   ]
 }
