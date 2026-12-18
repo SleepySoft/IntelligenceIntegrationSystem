@@ -11,7 +11,8 @@
     "shadow": {
       "enabled": true,
       "versions": [9],
-      "sample_rate": 0.01,
+      "sample_rate": 0.05,
+      "paired_daily_limit": 5,
       "comparison_mode": "same_model",
       "experiment_id": "industry-v2-v9-r1-20261217",
       "client_group": null

@@ -1,6 +1,6 @@
 # Industry domain
 
-2026-12-17 起，240 使用 v2 和 [文案恢复 R1](../../doc/prompt_versions/reports/20261217_industry_v2_text_r1.md)，由 `subsystems.text_recovery` 控制，[v9 同模型 Shadow](../../doc/prompt_versions/reports/20261217_industry_v9_shadow.md) 采样 1%。
+2026-12-17 起，240 使用 v2 和 [文案恢复 R1](../../doc/prompt_versions/reports/20261217_industry_v2_text_r1.md)，由 `subsystems.text_recovery` 控制，[v9 同模型 Shadow](../../doc/prompt_versions/reports/20261217_industry_v9_shadow.md) 采样 5%，每天最多 5 次，每篇只尝试一次。
 
 `industry` 是面向公司行动的独立情报域。它复用公共 Event V4 流程、Event Engine、
 Mongo 查询和前端展示，但独立拥有：

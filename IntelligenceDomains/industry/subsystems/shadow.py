@@ -21,7 +21,12 @@ class IndustryShadowSupport:
             raise ValueError(f"unsupported industry shadow comparison_mode: {mode!r}")
         if enabled and not versions:
             raise ValueError("industry shadow enabled but versions is empty")
+        limit = raw.get("paired_daily_limit")
+        if limit is not None and (type(limit) is not int or limit < 0
+                                  or mode != "same_model" or len(versions) != 1):
+            raise ValueError("paired_daily_limit requires a nonnegative integer and one same_model candidate")
         return DomainShadowSettings(
+            paired_daily_limit=limit,
             enabled=enabled,
             versions=versions,
             sample_rate=sample_rate,

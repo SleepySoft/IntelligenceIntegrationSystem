@@ -50,6 +50,7 @@ def _make_registry(repository, *, historical_shadow=False):
                 ctx.subsystem_config["shadow"].update(
                     versions=[54], sample_rate=0.01, experiment_id="news-v48-v54-prompt-20261213")
             if entry["name"] == "industry":
+                ctx.subsystem_config["shadow"].pop("paired_daily_limit", None)
                 ctx.subsystem_config["shadow"].update(
                     versions=[2, 8], sample_rate=0.25, comparison_mode="replicate_and_compare",
                     experiment_id="industry-v2-v8-prompt-20261213")
@@ -74,9 +75,9 @@ def _example_for_bucket(experiment_id, name, sample_rate, *, selected):
 @pytest.mark.parametrize(
     "name,primary,candidate,shadow_versions,mode,rate,experiment_id",
     [
-        ("news", 48, 55, (55,), "same_model", 0.005, "news-v48-v55-r1-20261218"),
+        ("news", 48, 55, (55,), "same_model", 0.02, "news-v48-v55-r1-20261218"),
         ("news", 48, 54, (54,), "same_model", 0.01, "news-v48-v54-prompt-20261213"),
-        ("industry", 2, 9, (9,), "same_model", 0.01, "industry-v2-v9-r1-20261217"),
+        ("industry", 2, 9, (9,), "same_model", 0.05, "industry-v2-v9-r1-20261217"),
         ("industry", 2, 8, (2, 8), "replicate_and_compare", 0.25,
          "industry-v2-v8-prompt-20261213"),
     ],
@@ -134,7 +135,8 @@ def test_dual_prompt_shadow_config_and_archive_isolation(
 
     _run_queued_shadow(ports, result)
 
-    if candidate == 55:
+    if candidate in (55, 9):
+        assert shadow.paired_daily_limit == (10 if candidate == 55 else 5)
         assert len(calls) == (1 if scenario == "not_selected" else 2)
     records = recorder.records
     expected = ([] if scenario == "not_selected" else

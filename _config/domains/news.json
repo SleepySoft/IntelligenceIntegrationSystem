@@ -5,7 +5,7 @@
       "versions": [
         55
       ],
-      "sample_rate": 0.005,
+      "sample_rate": 0.02,
       "paired_daily_limit": 10,
       "comparison_mode": "same_model",
       "experiment_id": "news-v48-v55-r1-20261218",
