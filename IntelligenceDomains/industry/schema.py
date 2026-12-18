@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, model_validator
 
 from event_engine.extraction import EventExtractionResult, validate_event_extraction
 from ServiceComponent.intelligence_contracts import NonIntelligenceReason
@@ -183,10 +183,34 @@ class IndustryAnalysisResultV4(StrictModel):
         return self
 
 
+class IndustryTextR1(IndustryAnalysisResultV4):
+    """仅扩大文案的存储空间。由 v2 的严格校验失败路径显式使用。"""
+
+    EVENT_TITLE: str | None = Field(None, min_length=1, max_length=48)
+    EVENT_BRIEF: str | None = Field(None, min_length=1, max_length=160)
+    REASON: str | None = Field(None, max_length=140)
+    IMPACT: str | None = Field(None, min_length=1, max_length=140)
+    _recovered_text_fields: tuple[str, ...] = PrivateAttr(default=())
+
+
 def validate_industry_analysis_result(
-    data: Any, *, registry=DEFAULT_EVENT_REGISTRY,
+    data: Any, *, registry=DEFAULT_EVENT_REGISTRY, text_recovery: bool = False,
 ) -> IndustryAnalysisResultV4:
-    result = IndustryAnalysisResultV4.model_validate(data)
+    try:
+        result = IndustryAnalysisResultV4.model_validate(data)
+    except ValidationError as exc:
+        if not text_recovery:
+            raise
+        errors = exc.errors(include_input=False)
+        allowed = {("EVENT_TITLE",), ("EVENT_BRIEF",), ("REASON",), ("IMPACT",)}
+        if not all(e["type"] == "string_too_long" and e["loc"] in allowed for e in errors):
+            raise
+        # 不截断正文或丢弃字段。复验两个分支的全部约束，继续检查下方 Registry。
+        result = IndustryTextR1.model_validate(data)
+        # 首答误判低价值会漏报，仍按原错误路由纠错。
+        if result.is_non_intelligence:
+            raise
+        result._recovered_text_fields = tuple(sorted(e["loc"][0] for e in errors))
     if result.EVENT_EXTRACTION is not None:
         validate_event_extraction(result.EVENT_EXTRACTION, registry)
     return result

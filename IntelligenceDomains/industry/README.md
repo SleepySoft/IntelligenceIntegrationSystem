@@ -1,9 +1,11 @@
 # Industry domain
 
+2026-12-17 起，240 使用 v2 和 [文案恢复 R1](../../doc/prompt_versions/reports/20261217_industry_v2_text_r1.md)，由 `subsystems.text_recovery` 控制，[v9 同模型 Shadow](../../doc/prompt_versions/reports/20261217_industry_v9_shadow.md) 采样 1%。
+
 `industry` 是面向公司行动的独立情报域。它复用公共 Event V4 流程、Event Engine、
 Mongo 查询和前端展示，但独立拥有：
 
-- `prompt.py`：行业 Prompt v1–v8、Event Engine 核心子集桥接和协议注册；
+- `prompt.py`：行业 Prompt v1–v9、Event Engine 核心子集桥接和协议注册；
 - `predicates.py`：行业专用公司行动谓词定义及 Registry 注入；
 - `schema.py`：行业分类、八维 RATE 等级词和结果校验；
 - `scoring.py`：决策价值/故事兴趣双轨评分；
@@ -32,7 +34,7 @@ cache 污染原因和灰度准入修复见
 `doc/prompt_versions/reports/20261101_industry_v4_v5_shadow_audit.md`；v6 设计与灰度边界见
 `doc/prompt_versions/reports/20261101_industry_prompt_v6_schema_gray.md`。
 
-新影子方案是 v2/v2/v8（25%）；见 [双领域影子实验](../../doc/prompt_versions/reports/20261213_dual_domain_prompt_shadow.md)。
+历史影子方案是 v2/v2/v8（25%）；见 [双领域影子实验](../../doc/prompt_versions/reports/20261213_dual_domain_prompt_shadow.md)。
 
 Shadow 实验必须设置稳定的 `experiment_id`。抽样由
 `SHA256(experiment_id + domain_name + UUID)` 确定，重启与重试不会改变分组；

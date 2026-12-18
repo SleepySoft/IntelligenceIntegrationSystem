@@ -31,7 +31,7 @@ from test_industry_domain import _valuable_result
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _make_registry(repository):
+def _make_registry(repository, *, historical_shadow=False):
     config = load_iis_config(ROOT / "_config" / "iis_example.yaml")
     domains = config.get("intelligence_hub.domains")
     contexts = {}
@@ -41,6 +41,14 @@ def _make_registry(repository):
         ctx.name = entry["name"]
         ctx.domain_factory = detail.get("factory", "news")
         ctx.subsystem_config = detail.get("subsystems", {})
+        # 复原历史实验配置。仅在隔离测试中启用两组历史实验。
+        if historical_shadow and entry["name"] in {"industry", "news"}:
+            ctx.subsystem_config.pop("text_recovery", None)
+            ctx.subsystem_config["shadow"]["enabled"] = True
+            if entry["name"] == "industry":
+                ctx.subsystem_config["shadow"].update(
+                    versions=[2, 8], sample_rate=0.25, comparison_mode="replicate_and_compare",
+                    experiment_id="industry-v2-v8-prompt-20261213")
         contexts[ctx.name] = ctx
     registry = build_domain_registry(
         contexts.values(),
@@ -63,6 +71,7 @@ def _example_for_bucket(experiment_id, name, sample_rate, *, selected):
     "name,primary,candidate,shadow_versions,mode,rate,experiment_id",
     [
         ("news", 48, 54, (54,), "same_model", 0.01, "news-v48-v54-prompt-20261213"),
+        ("industry", 2, 9, (9,), "same_model", 0.01, "industry-v2-v9-r1-20261217"),
         ("industry", 2, 8, (2, 8), "replicate_and_compare", 0.25,
          "industry-v2-v8-prompt-20261213"),
     ],
@@ -72,7 +81,7 @@ def test_dual_prompt_shadow_config_and_archive_isolation(
     name, primary, candidate, shadow_versions, mode, rate, experiment_id, scenario,
 ):
     repository = FakeArchiveRepository()
-    registry, contexts = _make_registry(repository)
+    registry, contexts = _make_registry(repository, historical_shadow=candidate != 9)
     shadow = registry.require(name).subsystems.shadow
     catalog = registry.require(name).prompt_catalog
     assert registry.require("finance").subsystems.shadow.enabled is False

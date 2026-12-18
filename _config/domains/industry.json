@@ -7,12 +7,13 @@
   "ai_client_group": null,
   "scoring": null,
   "subsystems": {
+    "text_recovery": true,
     "shadow": {
       "enabled": true,
-      "versions": [2, 8],
-      "sample_rate": 0.25,
-      "comparison_mode": "replicate_and_compare",
-      "experiment_id": "industry-v2-v8-prompt-20261213",
+      "versions": [9],
+      "sample_rate": 0.01,
+      "comparison_mode": "same_model",
+      "experiment_id": "industry-v2-v9-r1-20261217",
       "client_group": null
     }
   }

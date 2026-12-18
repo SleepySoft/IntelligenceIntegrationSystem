@@ -15,6 +15,7 @@ from .schema import (
 )
 
 from .prompt_v8 import build_industry_prompt_v8
+from .prompt_v9 import build_industry_prompt_v9
 
 
 INDUSTRY_BASELINE_PROMPT_VERSION = 1
@@ -25,6 +26,7 @@ INDUSTRY_PROMPT_V5_VERSION = 5
 INDUSTRY_PROMPT_V6_VERSION = 6
 INDUSTRY_PROMPT_V7_VERSION = 7
 INDUSTRY_PROMPT_V8_VERSION = 8
+INDUSTRY_PROMPT_V9_VERSION = 9
 INDUSTRY_PRODUCTION_PROMPT_VERSION = INDUSTRY_PROMPT_V2_VERSION
 INDUSTRY_PROMPT_VERSION = INDUSTRY_PROMPT_V7_VERSION
 INDUSTRY_PROTOCOL = "industry_core_subset_levels_v1"
@@ -512,7 +514,8 @@ def build_industry_prompt_v7(registry=DEFAULT_EVENT_REGISTRY) -> str:
     )
 
 
-def validate_industry_core_result(raw: Any, *, registry=DEFAULT_EVENT_REGISTRY):
+def validate_industry_core_result(raw: Any, *, registry=DEFAULT_EVENT_REGISTRY,
+                                  text_recovery: bool = False):
     if not isinstance(raw, dict):
         return validate_industry_analysis_result(raw, registry=registry)
     normalized = dict(raw)
@@ -521,16 +524,27 @@ def validate_industry_core_result(raw: Any, *, registry=DEFAULT_EVENT_REGISTRY):
         normalized["EVENT_EXTRACTION"] = completed.model_dump(mode="python")
     if normalized.get("RATE"):
         normalized["RATE"] = map_rate_levels(normalized["RATE"])
-    return validate_industry_analysis_result(normalized, registry=registry)
+    return validate_industry_analysis_result(
+        normalized, registry=registry, text_recovery=text_recovery)
 
 
-def build_industry_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY) -> PromptCatalog:
+def build_industry_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY, *,
+                                  text_recovery: bool = False) -> PromptCatalog:
     catalog = PromptCatalog()
     catalog.register_protocol(PromptProtocol(
         name=INDUSTRY_PROTOCOL,
         validate_result=lambda raw: validate_industry_core_result(raw, registry=registry),
         description="行业公司行动判断 + 八维等级词 + Event Engine 核心子集",
     ))
+    v2_protocol = INDUSTRY_PROTOCOL
+    if text_recovery:
+        v2_protocol = INDUSTRY_PROTOCOL + "_text_r1"
+        catalog.register_protocol(PromptProtocol(
+            name=v2_protocol,
+            validate_result=lambda raw: validate_industry_core_result(
+                raw, registry=registry, text_recovery=True),
+            description="行业 v2：严格校验后仅对四个展示字段提供有限长度容差",
+        ))
     catalog.register_prompt(
         INDUSTRY_BASELINE_PROMPT_VERSION,
         build_industry_prompt(registry),
@@ -541,7 +555,7 @@ def build_industry_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY) -> PromptCata
     catalog.register_prompt(
         INDUSTRY_PROMPT_V2_VERSION,
         build_industry_prompt_v2(registry),
-        protocol=INDUSTRY_PROTOCOL,
+        protocol=v2_protocol,
         # v2 于 2026-11-12 重新成为唯一正式版本，用于 25% 同模型 A/A 稳定性实验。
         sampling=True,
     )
@@ -587,6 +601,13 @@ def build_industry_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY) -> PromptCata
         sampling=False,
         shadow_only=True,
     )
+    catalog.register_prompt(
+        INDUSTRY_PROMPT_V9_VERSION,
+        build_industry_prompt_v9(registry),
+        protocol=v2_protocol,
+        sampling=False,
+        shadow_only=True,
+    )
     return catalog
 
 
@@ -608,6 +629,8 @@ __all__ = [
     "INDUSTRY_PROMPT_V6_VERSION",
     "INDUSTRY_PROMPT_V7_VERSION",
     "INDUSTRY_PROMPT_V8_VERSION",
+    "INDUSTRY_PROMPT_V9_VERSION",
+    "build_industry_prompt_v9",
     "INDUSTRY_PRODUCTION_PROMPT_VERSION",
     "build_industry_prompt",
     "build_industry_prompt_v2",

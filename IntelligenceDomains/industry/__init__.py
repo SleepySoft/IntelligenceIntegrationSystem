@@ -25,7 +25,10 @@ def create_domain(
     from .subsystems.shadow import IndustryShadowSupport
 
     registry = event_registry or DEFAULT_EVENT_REGISTRY
-    catalog = prompt_catalog or build_industry_prompt_catalog(registry)
+    recovery = (subsystem_config or {}).get("text_recovery", False)
+    if not isinstance(recovery, bool):
+        raise ValueError("industry.subsystems.text_recovery 必须是布尔值")
+    catalog = prompt_catalog or build_industry_prompt_catalog(registry, text_recovery=recovery)
     if not catalog.sampling_versions():
         raise ValueError(f"领域 {name!r} 的 prompt catalog 没有生产抽样版本")
 

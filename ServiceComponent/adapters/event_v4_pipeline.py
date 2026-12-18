@@ -778,12 +778,16 @@ class EventV4PipelinePorts(BasePipelinePorts):
                 self._change_runtime_stat("validation_running", 1)
                 try:
                     validated = self._validate_analysis(ctx, raw_result, prompt_version)
+                    recovered = getattr(validated, "_recovered_text_fields", ())
+                    # 已恢复的成功调用单独标记，不能混入原始首过率。
+                    recovery_tag = "text_r1:" + ",".join(recovered) if recovered else ""
                     self._report_client_feedback(
                         ai_client, request_id, valid=True,
                         labels={
                             "stage": "event_v4_validation",
                             "attempt": attempt,
                             "analysis_run_id": analysis_run_id,
+                            **({"recovery": recovery_tag} if recovery_tag else {}),
                         },
                     )
                     self._change_runtime_stat("validated")
@@ -793,7 +797,7 @@ class EventV4PipelinePorts(BasePipelinePorts):
                         attempt=attempt, latency_ms=call_ms,
                         error_class=None, request_id=request_id,
                         client_name=getattr(ai_client, "name", ""),
-                        experiment_id=experiment_id)
+                        experiment_id=experiment_id, validation_fingerprint=recovery_tag)
                     attempt_recorded = True
                     self._record_analysis_outcome(
                         original_data=original_data, ctx=ctx, shadow=shadow,

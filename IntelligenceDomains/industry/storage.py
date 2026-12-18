@@ -20,10 +20,11 @@ from ServiceComponent.intelligence_contracts import (
 )
 from ServiceComponent.intelligence_time import resolve_content_time
 
-from .schema import IndustryAnalysisResultV4
+from .schema import IndustryTextR1
 
 
-class IndustryArchivedDataV4(IndustryAnalysisResultV4):
+# 即使停用新响应的长度恢复，也须能读取实验期间已经归档的数据。
+class IndustryArchivedDataV4(IndustryTextR1):
     """保持公共归档外形，同时使用行业领域自己的结果校验。"""
 
     UUID: str = Field(..., min_length=1)
