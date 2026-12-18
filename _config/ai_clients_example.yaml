@@ -3,6 +3,7 @@
 # 通用可选字段（所有工厂适用）：
 #   tags: [low_sensitivity, strong, ...]   # 能力/敏感性标签，不传给工厂，由引擎挂载；
 #                                          # IIS 内容安全被拒时会优先换 low_sensitivity 客户端兜底
+#   tags: [free_preferred]               # 仅给希望优先使用的免费客户端，业务质量降权随时间衰减
 #   availability: {...}                   # 外部调度时间窗，不传给工厂且不改变 Client 健康状态
 clients:
   # Any OpenAI-compatible endpoint can use the generic factory.
