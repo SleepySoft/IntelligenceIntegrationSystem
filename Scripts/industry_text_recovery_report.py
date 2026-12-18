@@ -21,7 +21,7 @@ from IntelligenceDomains.industry.storage import IndustryArchivedDataV4
 from ServiceComponent.analysis_messages import extract_pure_response, extract_pure_json_text
 
 
-def read_attempts(directory, start, end):
+def read_attempts(directory, start, end, *, domain='industry', version=2):
     uri = (directory / "analysis_stats.db").resolve().as_uri() + "?mode=ro"
     with sqlite3.connect(uri, uri=True) as db:
         db.row_factory = sqlite3.Row
@@ -32,19 +32,19 @@ def read_attempts(directory, start, end):
         return list(db.execute("""
             WITH first AS (
               SELECT uuid,min(id) first_id FROM attempts
-              WHERE domain_name='industry' AND shadow=0 GROUP BY uuid
+              WHERE domain_name=:domain AND shadow=0 GROUP BY uuid
             )
             SELECT a.id, a.uuid, a.ai_model, a.request_id, a.error_class, a.validation_fingerprint,
                    f.first_id, o.reported_total_tokens tokens, o.reported_output_tokens out_tokens
             FROM first f JOIN attempts b ON f.first_id=b.id
-            JOIN attempts a ON a.uuid=f.uuid AND a.shadow=0 AND a.domain_name='industry'
+            JOIN attempts a ON a.uuid=f.uuid AND a.shadow=0 AND a.domain_name=:domain
             LEFT JOIN obs.ai_calls o ON a.request_id=o.request_id
-            WHERE b.ts>=? AND b.ts<? AND b.attempt_no=1 AND b.prompt_version=2
-              AND a.ts<? AND a.prompt_version=2 ORDER BY a.id
-        """, (start, end, end)))
+            WHERE b.ts>=:start AND b.ts<:end AND b.attempt_no=1 AND b.prompt_version=:version
+              AND a.ts<:end AND a.prompt_version=:version ORDER BY a.id
+        """, dict(start=start, end=end, domain=domain, version=version)))
 
 
-def responses(directory, requests, start, end):
+def responses(directory, requests, start, end, *, version=2):
     # 会话文件名是本地时间；以 request_id 为准，忽略过期或找不到的文件。
     first = (start.astimezone() - timedelta(days=1)).strftime("%Y%m%d")
     last = end.astimezone().strftime("%Y%m%d")
@@ -56,7 +56,7 @@ def responses(directory, requests, start, end):
                 stream.readline()
                 meta = json.loads(stream.readline())
                 rid = (meta.get("client_meta") or {}).get("request_id")
-                if rid not in requests or meta.get("prompt_version") != 2:
+                if rid not in requests or meta.get("prompt_version") != version:
                     continue
                 response = json.loads(stream.read().rsplit("\n[response]\n", 1)[1])
                 text = response["choices"][0]["message"]["content"]

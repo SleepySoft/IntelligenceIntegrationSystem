@@ -22,6 +22,16 @@
       "utf8_bytes": 17742,
       "lines": 129,
       "sha256": "6beed46061caaedb93aca91eb36024daa0bbabfb3b41b299310f7c13e4b452c4"
+    },
+    {
+      "version": 55,
+      "file": "v55.txt",
+      "protocol": "news_core_levels_reason_r1",
+      "sampling": false,
+      "characters": 18068,
+      "utf8_bytes": 29564,
+      "lines": 282,
+      "sha256": "0be9988af76c2bd4cc17c3fad572ce12429db50fd2afb28b27b0b4a4e9d0cd4a"
     }
   ]
 }

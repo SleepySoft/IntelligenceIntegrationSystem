@@ -45,6 +45,10 @@ def _make_registry(repository, *, historical_shadow=False):
         if historical_shadow and entry["name"] in {"industry", "news"}:
             ctx.subsystem_config.pop("text_recovery", None)
             ctx.subsystem_config["shadow"]["enabled"] = True
+            if entry["name"] == "news":
+                ctx.subsystem_config["shadow"].pop("paired_daily_limit", None)
+                ctx.subsystem_config["shadow"].update(
+                    versions=[54], sample_rate=0.01, experiment_id="news-v48-v54-prompt-20261213")
             if entry["name"] == "industry":
                 ctx.subsystem_config["shadow"].update(
                     versions=[2, 8], sample_rate=0.25, comparison_mode="replicate_and_compare",
@@ -70,6 +74,7 @@ def _example_for_bucket(experiment_id, name, sample_rate, *, selected):
 @pytest.mark.parametrize(
     "name,primary,candidate,shadow_versions,mode,rate,experiment_id",
     [
+        ("news", 48, 55, (55,), "same_model", 0.005, "news-v48-v55-r1-20261218"),
         ("news", 48, 54, (54,), "same_model", 0.01, "news-v48-v54-prompt-20261213"),
         ("industry", 2, 9, (9,), "same_model", 0.01, "industry-v2-v9-r1-20261217"),
         ("industry", 2, 8, (2, 8), "replicate_and_compare", 0.25,
@@ -78,10 +83,11 @@ def _example_for_bucket(experiment_id, name, sample_rate, *, selected):
 )
 @pytest.mark.parametrize("scenario", ["selected", "not_selected", "shadow_failure"])
 def test_dual_prompt_shadow_config_and_archive_isolation(
-    name, primary, candidate, shadow_versions, mode, rate, experiment_id, scenario,
+    name, primary, candidate, shadow_versions, mode, rate, experiment_id, scenario, tmp_path, monkeypatch,
 ):
     repository = FakeArchiveRepository()
-    registry, contexts = _make_registry(repository, historical_shadow=candidate != 9)
+    monkeypatch.setattr("ServiceComponent.shadow_budget.DATA_PATH", tmp_path)
+    registry, contexts = _make_registry(repository, historical_shadow=candidate in (54, 8))
     shadow = registry.require(name).subsystems.shadow
     catalog = registry.require(name).prompt_catalog
     assert registry.require("finance").subsystems.shadow.enabled is False
@@ -90,7 +96,7 @@ def test_dual_prompt_shadow_config_and_archive_isolation(
                 True, shadow_versions, mode, rate, experiment_id)
     assert catalog.sampling_versions() == [primary]
     assert catalog.spec_for(candidate).shadow_only
-    assert catalog.protocol_for(primary) is catalog.protocol_for(candidate)
+    assert (catalog.protocol_for(primary) is catalog.protocol_for(candidate)) == (candidate != 55)
 
     original = _example_for_bucket(experiment_id, name, rate, selected=scenario != "not_selected")
     # If an old source/cache explicitly carries a Shadow assignment, the main
@@ -128,6 +134,8 @@ def test_dual_prompt_shadow_config_and_archive_isolation(
 
     _run_queued_shadow(ports, result)
 
+    if candidate == 55:
+        assert len(calls) == (1 if scenario == "not_selected" else 2)
     records = recorder.records
     expected = ([] if scenario == "not_selected" else
                 [v for v in shadow_versions if v != candidate or scenario != "shadow_failure"])

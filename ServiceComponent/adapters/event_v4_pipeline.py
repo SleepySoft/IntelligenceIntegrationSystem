@@ -10,6 +10,8 @@ import random
 import threading
 import time
 import uuid
+
+from ServiceComponent.shadow_budget import reserve_shadow
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping
@@ -34,6 +36,7 @@ from ServiceComponent.analysis_errors import (
     RETRY_SAME_MODEL,
 )
 from ServiceComponent.analysis_stats import (
+    OUTCOME_FAILED,
     OUTCOME_RETRY_SCHEDULED,
     OUTCOME_SENSITIVE,
     OUTCOME_SUCCESS,
@@ -631,6 +634,7 @@ class EventV4PipelinePorts(BasePipelinePorts):
         avoid_client_names: set[str] | None = None,
         avoid_model: str | None = None,
         shadow: bool = False,
+        paired_model: str | None = None,
         experiment_id: str = "",
     ) -> tuple[Any, int, str, str, str]:
         catalog = self._domain_for_context(ctx).prompt_catalog
@@ -662,7 +666,8 @@ class EventV4PipelinePorts(BasePipelinePorts):
         # 多次纠错尝试属于同一次逻辑分析，供持久观测聚合最终结果。
         analysis_run_id = uuid.uuid4().hex
 
-        for attempt in range(1, 4):
+        max_attempts = 1 if paired_model is not None else 3
+        for attempt in range(1, max_attempts + 1):
             request_id = None
             attempt_error_class: str | None = None
             attempt_recorded = False
@@ -684,6 +689,14 @@ class EventV4PipelinePorts(BasePipelinePorts):
                 prefer_client_name=prefer_now,
                 required_tags=tags_now,
             )
+            if paired_model is not None:
+                try:
+                    if (ai_client.name != preferred_client_name
+                            or ai_client.get_current_model() != paired_model):
+                        raise _SameModelError("paired shadow unavailable")
+                except Exception:
+                    self._ai_client_manager.release_client(ai_client)
+                    raise
             # 模型硬避让（影子链路）：取到与避让模型相同的客户端时直接换，
             # 不发起调用——同模型的对比没有评估价值，不烧 Token。
             if avoid_model and ai_client.get_current_model() == avoid_model:
@@ -691,7 +704,7 @@ class EventV4PipelinePorts(BasePipelinePorts):
                 self._ai_client_manager.release_client(ai_client)
                 last_error = _SameModelError(
                     f"acquired model matches avoided model: {avoid_model}")
-                if attempt == 3:
+                if attempt == max_attempts:
                     break
                 continue
             self._change_runtime_stat("attempts")
@@ -760,7 +773,7 @@ class EventV4PipelinePorts(BasePipelinePorts):
                         experiment_id=experiment_id)
                     attempt_recorded = True
                     # 敏感兑底：换一个带 low_sensitivity 标签的客户端再试一次（有的话）
-                    if not sensitive_fallback_tried and attempt < 3:
+                    if not sensitive_fallback_tried and attempt < max_attempts:
                         sensitive_fallback_tried = True
                         sensitive_tags = {"low_sensitivity"}
                         failed_client_names.add(getattr(ai_client, "name", ""))
@@ -780,7 +793,8 @@ class EventV4PipelinePorts(BasePipelinePorts):
                     validated = self._validate_analysis(ctx, raw_result, prompt_version)
                     recovered = getattr(validated, "_recovered_text_fields", ())
                     # 已恢复的成功调用单独标记，不能混入原始首过率。
-                    recovery_tag = "text_r1:" + ",".join(recovered) if recovered else ""
+                    recovery_tag = ("text_r1:" + ",".join(recovered) if recovered
+                                    else getattr(validated, "_recovery_tag", ""))
                     self._report_client_feedback(
                         ai_client, request_id, valid=True,
                         labels={
@@ -824,7 +838,7 @@ class EventV4PipelinePorts(BasePipelinePorts):
                     # 而不是立刻跨模型乱跳；已试过一次同模型后回到避让策略。
                     attempt_error_class = classify_analysis_error("validation", exc)
                     if (retry_action_for(attempt_error_class) == RETRY_SAME_MODEL
-                            and not same_model_retried and attempt < 3):
+                            and not same_model_retried and attempt < max_attempts):
                         prefer_client_name = getattr(ai_client, "name", "") or None
                         same_model_retried = True
                     else:
@@ -873,7 +887,7 @@ class EventV4PipelinePorts(BasePipelinePorts):
                     client_name=getattr(ai_client, "name", ""),
                     experiment_id=experiment_id,
                 )
-            if attempt == 3:
+            if attempt == max_attempts:
                 break
             self._change_runtime_stat("retries")
             if callable(self._retry_wait):
@@ -884,7 +898,8 @@ class EventV4PipelinePorts(BasePipelinePorts):
         self._record_analysis_outcome(
             original_data=original_data, ctx=ctx, shadow=shadow,
             prompt_version=prompt_version, service=service, model=model,
-            outcome=OUTCOME_RETRY_SCHEDULED, attempts_used=3,
+            outcome=OUTCOME_FAILED if paired_model is not None else OUTCOME_RETRY_SCHEDULED,
+            attempts_used=attempt,
             experiment_id=experiment_id)
         raise last_error
 
@@ -1020,6 +1035,12 @@ class EventV4PipelinePorts(BasePipelinePorts):
                 same_model = task.comparison_mode in {
                     "same_model", "replicate", "replicate_and_compare",
                 }
+                limit = getattr(definition.subsystems.shadow, "paired_daily_limit", None)
+                if limit is not None:
+                    if not (task.primary_client_name and task.primary_ai_model):
+                        continue
+                    if not reserve_shadow(ctx.name, task.experiment_id, original_data.get("UUID"), limit):
+                        continue
                 analysis, _, service, model, shadow_client_name = self._analyze_v4_with_retry(
                     ctx, event, original_data,
                     analyzer=self._analyzer,
@@ -1032,6 +1053,7 @@ class EventV4PipelinePorts(BasePipelinePorts):
                         if not same_model and task.primary_client_name else None),
                     avoid_model=(task.primary_ai_model or None) if not same_model else None,
                     shadow=True,
+                    paired_model=task.primary_ai_model if limit is not None else None,
                     experiment_id=task.experiment_id,
                 )
                 # preferred_client_name 是调度偏好，不是硬约束；结构纠错、网络重试或

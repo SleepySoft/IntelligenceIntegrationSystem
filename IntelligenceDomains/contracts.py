@@ -18,6 +18,7 @@ class DomainShadowSettings:
     comparison_mode: str = "same_model"
     client_group: str | None = None
     experiment_id: str = ""
+    paired_daily_limit: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

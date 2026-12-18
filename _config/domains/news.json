@@ -3,11 +3,12 @@
     "shadow": {
       "enabled": true,
       "versions": [
-        54
+        55
       ],
-      "sample_rate": 0.01,
+      "sample_rate": 0.005,
+      "paired_daily_limit": 10,
       "comparison_mode": "same_model",
-      "experiment_id": "news-v48-v54-prompt-20261213",
+      "experiment_id": "news-v48-v55-r1-20261218",
       "client_group": null
     }
   }

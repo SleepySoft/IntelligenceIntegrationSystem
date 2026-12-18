@@ -17,7 +17,10 @@ from typing import Any, Mapping
 
 from .prompt_v54 import build_event_v54_prompt
 
-NEWS_SHADOW_PROMPT_VERSION = 54
+from .prompt_v55 import build_event_v55_prompt, recover_news
+
+NEWS_SHADOW_PROMPT_VERSION = 55
+NEWS_R1 = "news_core_levels_reason_r1"
 
 EXTRACTION_MODE_FULL = "full"
 EXTRACTION_MODE_CORE_SUBSET = "core_subset"
@@ -212,7 +215,7 @@ def build_event_v4_protocols(registry=DEFAULT_EVENT_REGISTRY) -> list[PromptProt
             raw["EVENT_EXTRACTION"] = completed.model_dump(mode="python")
         return validate_analysis_result_v4(raw)
 
-    def validate_core_subset_levels(raw):
+    def validate_core_subset_levels(raw, check=validate_analysis_result_v4):
         """v43 协议：先桥接事件子集，再把 RATE 等级词映射为分数。"""
         if not isinstance(raw, dict):
             return validate_analysis_result_v4(raw)
@@ -223,7 +226,7 @@ def build_event_v4_protocols(registry=DEFAULT_EVENT_REGISTRY) -> list[PromptProt
         rate = raw.get("RATE")
         if rate:  # NonIntelligence 分支 RATE 为 {}，不映射
             raw["RATE"] = map_rate_levels(rate)
-        return validate_analysis_result_v4(raw)
+        return check(raw)
 
     def validate_core_subset_levels_reason(raw):
         result = validate_core_subset_levels(raw)
@@ -233,6 +236,12 @@ def build_event_v4_protocols(registry=DEFAULT_EVENT_REGISTRY) -> list[PromptProt
         return result
 
     return [
+        PromptProtocol(
+            name=NEWS_R1,
+            validate_result=lambda raw: recover_news(
+                raw, validate_core_subset_levels_reason, validate_core_subset_levels, registry),
+            description="新闻影子严格优先，有限文案及无损结构恢复",
+        ),
         PromptProtocol(
             name=EXTRACTION_MODE_FULL,
             validate_result=validate_full,
@@ -257,7 +266,7 @@ def build_event_v4_protocols(registry=DEFAULT_EVENT_REGISTRY) -> list[PromptProt
 
 
 def build_event_v4_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY) -> PromptCatalog:
-    """构造新闻正式 v48 与影子 v54 的 Prompt 目录。"""
+    """构造新闻正式 v48 与影子 v54/v55 的 Prompt 目录。"""
     catalog = PromptCatalog()
     for protocol in build_event_v4_protocols(registry):
         catalog.register_protocol(protocol)
@@ -265,9 +274,12 @@ def build_event_v4_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY) -> PromptCata
         48, build_event_v48_prompt(registry),
         protocol=EXTRACTION_MODE_CORE_SUBSET_LEVELS_REASON, sampling=True)
     catalog.register_prompt(
-        NEWS_SHADOW_PROMPT_VERSION, build_event_v54_prompt(registry),
+        54, build_event_v54_prompt(registry),
         protocol=EXTRACTION_MODE_CORE_SUBSET_LEVELS_REASON, sampling=False,
         shadow_only=True)
+    catalog.register_prompt(
+        NEWS_SHADOW_PROMPT_VERSION, build_event_v55_prompt(build_event_v48_prompt(registry), registry),
+        protocol=NEWS_R1, sampling=False, shadow_only=True)
     return catalog
 
 
@@ -296,7 +308,7 @@ def build_legacy_compatible_catalog(
             sampling=int(version) in table,
             shadow_only=(
                 extra_prompt_versions is None
-                and int(version) == NEWS_SHADOW_PROMPT_VERSION
+                and int(version) in (54, NEWS_SHADOW_PROMPT_VERSION)
                 and int(version) not in table
             ),
         )

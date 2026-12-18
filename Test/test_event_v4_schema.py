@@ -105,10 +105,10 @@ def test_v48_uses_minimal_unambiguous_time_shape():
 
 
 def test_news_v48_remains_the_only_production_prompt():
-    assert EVENT_V4_PROMPT_CATALOG.selectable_versions() == [48, 54]
+    assert EVENT_V4_PROMPT_CATALOG.selectable_versions() == [48, 54, 55]
     assert EVENT_V4_PROMPT_CATALOG.sampling_versions() == [48]
     assert EVENT_ANALYSIS_PROMPT_TABLE == {48: EVENT_ANALYSIS_PROMPT_V48}
-    assert EVENT_ANALYSIS_EXTRA_PROMPTS == {54: EVENT_V4_PROMPT_CATALOG.text_for(54)}
+    assert EVENT_ANALYSIS_EXTRA_PROMPTS == {v: EVENT_V4_PROMPT_CATALOG.text_for(v) for v in (54, 55)}
     assert EVENT_V4_PROMPT_CATALOG.spec_for(54).shadow_only
 
 
