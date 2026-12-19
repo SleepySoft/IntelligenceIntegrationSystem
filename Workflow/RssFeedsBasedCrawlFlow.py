@@ -15,6 +15,7 @@ from CrawlerServiceEngine import ServiceContext
 from GlobalConfig import DEFAULT_COLLECTOR_TOKEN
 from MyPythonUtility.easy_config import EasyConfig
 from Workflow.CommonFlowUtility import CrawlContext
+from Scrubber.source_cleaners.stats import record_cleaning
 from IntelligenceHubWebService import DEFAULT_IHUB_PORT
 from IntelligenceCrawler.CrawlerGovernanceCore import CrawlSession
 from Tools.ProcessCotrolException import ProcessError, ProcessProblem, ProcessSkip
@@ -44,7 +45,8 @@ def build_crawl_ctx_by_service_ctx(name, service_context: ServiceContext) -> Cra
         or ''
     )
     crawl_context = CrawlContext(
-        name, submit_ihub_url, token, governor, domain_name=domain_name)
+        name, submit_ihub_url, token, governor, domain_name=domain_name,
+        record_cleaning=record_cleaning)
     return crawl_context
 
 

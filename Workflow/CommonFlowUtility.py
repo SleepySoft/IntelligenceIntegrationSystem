@@ -10,7 +10,7 @@ from logging import Logger
 from GlobalConfig import DEFAULT_COLLECTOR_TOKEN
 from IntelligenceCrawler.CrawlPipeline import format_exception_with_traceback
 from IntelligenceHub import CollectedData
-from Scrubber.source_cleaners import clean_content
+from Scrubber.source_cleaners import clean_with_outcome
 from PyLoggingBackend.LogUtility import get_tls_logger
 from Workflow.CollectorSubmission import post_collected_intelligence, normalize_collect_response
 from Tools.ProcessCotrolException import ProcessSkip, ProcessProblem, ProcessIgnore
@@ -94,9 +94,11 @@ class CrawlContext:
                  error_threshold: int = DEFAULT_CRAWL_ERROR_THRESHOLD,
                  domain_name: Optional[str] = None,
                  subsystem: Optional[str] = None,
-                 logger: Logger = None
+                 logger: Logger = None,
+                 record_cleaning=None
                  ):
         self.flow_name = flow_name
+        self.record_cleaning = record_cleaning
         self.i_hub_url = i_hub_url
         self.crawler_governor = crawler_governor
         self.collector_token = collector_token or DEFAULT_COLLECTOR_TOKEN
@@ -141,12 +143,20 @@ class CrawlContext:
         if self._submit_collected_data:
             self.logger.info(f"Submit collected data to: {self.i_hub_url}")
             # 两套采集流程共用此出口。只改发送副本，缓存重试始终从原文开始。
-            cleaned = clean_content(self.flow_name, collected_data.informant, collected_data.content, self.logger)
+            cleaned, outcome = clean_with_outcome(
+                self.flow_name, collected_data.informant, collected_data.content, self.logger)
             payload = (collected_data.model_copy(update={"content": cleaned})
                        if cleaned != collected_data.content else collected_data)
             result = self._submit_collected_data(self.i_hub_url, payload, 10)
             status, reason = normalize_collect_response(result)
 
+            if status == 'queued' and self.record_cleaning:
+                # 仅计 Hub 确认接收的文章。统计故障不能让已接收的文章进入重试。
+                try:
+                    self.record_cleaning(self.domain_name, self.flow_name, collected_data.UUID,
+                                         outcome, len(collected_data.content), len(cleaned))
+                except Exception as exc:
+                    self.logger.warning(f"source_cleaner stats unavailable: {type(exc).__name__}")
             if status == 'rejected':
                 # 服务端明确拒绝（重复/超龄/校验失败等）属于预期终态。
                 # 直接使用 CrawlSession 控制流，避免被治理层当成未知异常输出 traceback。
