@@ -14,7 +14,7 @@ validate = catalog.protocol_for(55).validate_result
 
 def test_registry_and_sampling():
     prompt = catalog.text_for(55)
-    assert catalog.sampling_versions() == [48] and catalog.spec_for(55).shadow_only
+    assert catalog.sampling_versions() == [55] and catalog.spec_for(48).shadow_only
     assert len(prompt) < len(catalog.text_for(48))
     for key, spec in create_domain().event_registry.items():
         row = next(line for line in prompt.splitlines() if line.startswith(f"- {key} | "))
@@ -25,12 +25,14 @@ def test_registry_and_sampling():
 
 @pytest.mark.parametrize("key,limit", [("EVENT_TITLE", 48), ("EVENT_BRIEF", 160),
                                       ("REASON", 140), ("IMPACT", 140)])
-def test_shadow_only_text(key, limit):
+def test_r1_text_archive(key, limit):
     low, high, _ = _examples()
     assert validate(high) == catalog.protocol_for(48).validate_result(high)
     high[key] = "字"*limit
     assert validate(high)._recovery_tag == "news_r1:"+key
-    assert getattr(validate(high), key) == high[key]
+    from ServiceComponent.event_v4_archive import ArchivedDataV4
+    archive = ArchivedDataV4(**validate(high).model_dump(), UUID="sample", INFORMANT="source")
+    assert getattr(archive, key) == high[key]
     with pytest.raises(ValueError):
         catalog.protocol_for(48).validate_result(high)
     high[key] += "字"

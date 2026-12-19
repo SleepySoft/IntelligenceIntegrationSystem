@@ -1,10 +1,10 @@
 """新闻 v55。保留 v48 的完整语义说明，折叠重复角色，补充闭集示例。"""
 from copy import deepcopy
 
-from pydantic import Field, PrivateAttr, ValidationError
+from pydantic import ValidationError
 
 from event_engine.extraction import validate_event_extraction
-from .schema import AnalysisResultV4
+from .schema import AnalysisResultV4, NewsR1Result
 
 
 def build_event_v55_prompt(base, registry):
@@ -49,15 +49,6 @@ def build_event_v55_prompt(base, registry):
 frame 与 predicate 同层，agentive 是 agency 的值。时间示例："time":{"event_time":{"normalized":"2026-10-17","surface":"2026年10月17日"}}。不把时间写成限定词，不以发稿时间补事件时间。阶段逐项匹配 L 组；待审不等于已批准，禁止 phase=pending。开放事件的阶段保留在简报中。转述、预测与已发生事实分开，保留主张方和否认方。
 属性不增造 casualty、charge 等键。金额前后值用 number 加币种单位，仅 amount 用 money。原文没有单值时保留区间措辞，不推算中点。无法编码的事实保留在简报，不丢主体或改分类。
 """
-
-
-class NewsShadowResult(AnalysisResultV4):
-    """仅用于影子评估，绝不修改生产归档 DTO。"""
-    EVENT_TITLE: str | None = Field(None, min_length=1, max_length=48)
-    EVENT_BRIEF: str | None = Field(None, min_length=1, max_length=160)
-    REASON: str | None = Field(None, max_length=140)
-    IMPACT: str | None = Field(None, min_length=1, max_length=140)
-    _recovery_tag: str = PrivateAttr(default="")
 
 
 def recover_news(raw, strict, bridge, registry):
@@ -108,7 +99,7 @@ def recover_news(raw, strict, bridge, registry):
                             or loc[0] not in {"EVENT_TITLE", "EVENT_BRIEF", "REASON", "IMPACT"}):
                         raise
                     fixes.add(loc[0])
-            result = NewsShadowResult.model_validate(data)
+            result = NewsR1Result.model_validate(data)
             if not fixes or result.is_non_intelligence:
                 raise ValueError("no eligible news recovery")
             validate_event_extraction(result.EVENT_EXTRACTION, registry)

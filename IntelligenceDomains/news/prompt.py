@@ -1,4 +1,4 @@
-"""IIS Event V4 当前唯一的生产 Prompt（v48）及其校验协议。"""
+"""IIS Event V4 当前唯一的生产 Prompt（v55）及其校验协议。"""
 
 from event_engine.extraction import (
     build_core_extraction_section,
@@ -19,7 +19,8 @@ from .prompt_v54 import build_event_v54_prompt
 
 from .prompt_v55 import build_event_v55_prompt, recover_news
 
-NEWS_SHADOW_PROMPT_VERSION = 55
+NEWS_SHADOW_PROMPT_VERSION = 48
+NEWS_PRODUCTION_PROMPT_VERSION = 55
 NEWS_R1 = "news_core_levels_reason_r1"
 
 EXTRACTION_MODE_FULL = "full"
@@ -240,7 +241,7 @@ def build_event_v4_protocols(registry=DEFAULT_EVENT_REGISTRY) -> list[PromptProt
             name=NEWS_R1,
             validate_result=lambda raw: recover_news(
                 raw, validate_core_subset_levels_reason, validate_core_subset_levels, registry),
-            description="新闻影子严格优先，有限文案及无损结构恢复",
+            description="新闻严格优先，有限文案及无损结构恢复",
         ),
         PromptProtocol(
             name=EXTRACTION_MODE_FULL,
@@ -266,20 +267,20 @@ def build_event_v4_protocols(registry=DEFAULT_EVENT_REGISTRY) -> list[PromptProt
 
 
 def build_event_v4_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY) -> PromptCatalog:
-    """构造新闻正式 v48 与影子 v54/v55 的 Prompt 目录。"""
+    """构造新闻正式 v55 与影子 v48/v54 的 Prompt 目录。"""
     catalog = PromptCatalog()
     for protocol in build_event_v4_protocols(registry):
         catalog.register_protocol(protocol)
     catalog.register_prompt(
-        48, build_event_v48_prompt(registry),
-        protocol=EXTRACTION_MODE_CORE_SUBSET_LEVELS_REASON, sampling=True)
+        NEWS_SHADOW_PROMPT_VERSION, build_event_v48_prompt(registry),
+        protocol=EXTRACTION_MODE_CORE_SUBSET_LEVELS_REASON, sampling=False, shadow_only=True)
     catalog.register_prompt(
         54, build_event_v54_prompt(registry),
         protocol=EXTRACTION_MODE_CORE_SUBSET_LEVELS_REASON, sampling=False,
         shadow_only=True)
     catalog.register_prompt(
-        NEWS_SHADOW_PROMPT_VERSION, build_event_v55_prompt(build_event_v48_prompt(registry), registry),
-        protocol=NEWS_R1, sampling=False, shadow_only=True)
+        NEWS_PRODUCTION_PROMPT_VERSION, build_event_v55_prompt(build_event_v48_prompt(registry), registry),
+        protocol=NEWS_R1, sampling=True)
     return catalog
 
 
@@ -320,6 +321,6 @@ EVENT_V4_PROMPT_CATALOG = build_event_v4_prompt_catalog()
 # 兼容导出：web 展示、benchmark 等既有消费者继续按版本表读取。
 EVENT_ANALYSIS_PROMPT_TABLE = EVENT_V4_PROMPT_CATALOG.sampling_table()
 # 兼容既有单 Prompt 消费者。
-EVENT_ANALYSIS_PROMPT = EVENT_ANALYSIS_PROMPT_V48
+EVENT_ANALYSIS_PROMPT = EVENT_ANALYSIS_PROMPT_TABLE[NEWS_PRODUCTION_PROMPT_VERSION]
 EVENT_ANALYSIS_EXTRA_PROMPTS = EVENT_V4_PROMPT_CATALOG.extra_table()
 PROMPT_EXTRACTION_MODES = EVENT_V4_PROMPT_CATALOG.modes_table()

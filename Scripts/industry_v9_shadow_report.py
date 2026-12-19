@@ -1,4 +1,5 @@
 """240 行业 Shadow 只读报告。统计全部候选尝试，成功配对按版本和模型核对。"""
+import argparse
 import hashlib
 import json
 import sqlite3
@@ -35,7 +36,11 @@ def metrics(doc, quality):
     return counts
 
 
-def attempts(exp, version):
+CURRENT = ("industry-v9-v2-r1-20261219", 2, 9)
+PREVIOUS = ("industry-v2-v9-r1-20261217", 9, 2)
+
+
+def attempts(exp, version, primary):
     with sqlite3.connect((ROOT / "_data/analysis_stats.db").as_uri()+"?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
         db.execute("ATTACH DATABASE ? AS obs", (
@@ -49,9 +54,9 @@ def attempts(exp, version):
             SELECT a.*, o.reported_total_tokens tokens, o.reported_output_tokens output
             FROM attempts a JOIN candidates USING(uuid)
             LEFT JOIN obs.ai_calls o USING(request_id)
-            WHERE a.domain_name='industry' AND ((shadow=0 AND prompt_version=2)
+            WHERE a.domain_name='industry' AND ((shadow=0 AND prompt_version=?)
                 OR (shadow=1 AND experiment_id=? AND prompt_version=?)) ORDER BY a.id
-        """, (exp, version, exp, version)))
+        """, (exp, version, primary, exp, version)))
 
 
 def summarize(rows):
@@ -68,14 +73,14 @@ def summarize(rows):
                 output=sum(r["output"] or 0 for r in rows))
 
 
-def report(db, exp="industry-v2-v9-r1-20261217", version=9):
+def report(db, exp=CURRENT[0], version=CURRENT[1], primary=CURRENT[2]):
     cat = create_domain().prompt_catalog
     def digest(v):
         return hashlib.sha256(cat.text_for(v).encode()).hexdigest()
-    rows = attempts(exp, version)
-    stats = {v: summarize([r for r in rows if r["prompt_version"] == v]) for v in (2, version)}
-    query = dict(domain_name="industry", experiment_id=exp, primary_prompt_version=2,
-                 shadow_prompt_version=version, primary_prompt_sha256=digest(2),
+    rows = attempts(exp, version, primary)
+    stats = {v: summarize([r for r in rows if r["prompt_version"] == v]) for v in (primary, version)}
+    query = dict(domain_name="industry", experiment_id=exp, primary_prompt_version=primary,
+                 shadow_prompt_version=version, primary_prompt_sha256=digest(primary),
                  shadow_prompt_sha256=digest(version))
     ids = {r["uuid"] for r in rows}
     pairs, review, totals = set(), {}, [Counter(), Counter()]
@@ -90,7 +95,7 @@ def report(db, exp="industry-v2-v9-r1-20261217", version=9):
         if p is None:
             p = db.industry_intelligence_v4_low_value.find_one({"UUID": uid})
         meta = (p or {}).get(APPENDIX_FIELD, {})
-        if meta.get(APPENDIX_AI_MODEL) != s["ai_model"] or meta.get(APPENDIX_PROMPT_VERSION) != 2:
+        if meta.get(APPENDIX_AI_MODEL) != s["ai_model"] or meta.get(APPENDIX_PROMPT_VERSION) != primary:
             continue
         pairs.add(uid)
         a = s["analysis"]
@@ -106,10 +111,13 @@ def report(db, exp="industry-v2-v9-r1-20261217", version=9):
                     or right["predicate_hits"] < right["predicates"] or right["unknown_roles"]):
                 review[uid] = "事件减少或证据、角色待核"
     return dict(experiment=exp, attempts=stats, matched=len(pairs),
-                unmatched=len(ids-pairs), routes=routes, valuable_pair_totals=dict(zip((2, version), totals)),
+                unmatched=len(ids-pairs), routes=routes, valuable_pair_totals=dict(zip((primary, version), totals)),
                 review=review)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--previous", action="store_true", help="查看切换前的 v2 → v9 实验")
+    args = parser.parse_args()
     with MongoClient("localhost", serverSelectionTimeoutMS=3000) as client:
-        print(json.dumps(report(client.IntelligenceIntegrationSystem), ensure_ascii=False, indent=2))
+        print(json.dumps(report(client.IntelligenceIntegrationSystem, *(PREVIOUS if args.previous else CURRENT)), ensure_ascii=False, indent=2))

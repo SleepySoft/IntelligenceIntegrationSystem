@@ -9,7 +9,7 @@ def test_v9_protocol_and_coverage():
     for enabled in (False, True):
         cat = create_domain(subsystem_config={"text_recovery": enabled}).prompt_catalog
         assert cat.protocol_for(9) is cat.protocol_for(2)
-        assert cat.spec_for(9).shadow_only and cat.sampling_versions() == [2]
+        assert cat.spec_for(2).shadow_only and cat.sampling_versions() == [9]
         text = cat.text_for(9)
         assert len(text) < 0.6 * len(cat.text_for(2))
         assert "禁止phase=pending" in text and "禁止将综述缩成个案" in text

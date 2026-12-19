@@ -71,7 +71,7 @@ def _v48_valuable():
     }
 
 
-def test_v48_production_maps_levels_to_scores_end_to_end(monkeypatch):
+def test_news_production_maps_levels_to_scores_end_to_end(monkeypatch):
     # 默认目录唯一版本：等级词 RATE + 核心子集抽取。
     from prompts_event_v4 import EVENT_V4_PROMPT_CATALOG
     production_version = EVENT_V4_PROMPT_CATALOG.sampling_versions()[0]

@@ -8,7 +8,7 @@ from typing import Any, Protocol
 
 from pydantic import ConfigDict, Field, model_validator
 
-from ServiceComponent.IntelligenceHubDefines_v4 import AnalysisResultV4, DEFAULT_EVENT_REGISTRY
+from IntelligenceDomains.news.schema import DEFAULT_EVENT_REGISTRY, NewsR1Result
 from ServiceComponent.intelligence_contracts import (
     APPENDIX_AI_MODEL,
     APPENDIX_AI_SERVICE,
@@ -31,7 +31,7 @@ from ServiceComponent.intelligence_contracts import (
 from ServiceComponent.intelligence_time import resolve_content_time
 
 
-class ArchivedDataV4(AnalysisResultV4):
+class ArchivedDataV4(NewsR1Result):
     """V2-shaped archive: analysis result plus identity, projections and APPENDIX."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)

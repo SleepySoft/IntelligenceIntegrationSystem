@@ -527,7 +527,7 @@ def test_v4_persistent_retry_reuses_first_prompt_assignment(monkeypatch):
     assert seen_versions == [41, 41, 41, 41, 41, 41]
 
 
-def test_v4_unavailable_persistent_assignment_is_migrated_to_v48():
+def test_v4_unavailable_persistent_assignment_is_migrated_to_v55():
     context = FakeContext()
     ports = EventV4PipelinePorts(
         FakeRegistry(context), FakeClientManager(),
@@ -538,10 +538,10 @@ def test_v4_unavailable_persistent_assignment_is_migrated_to_v48():
     original = _original()
     original[APPENDIX_FIELD] = {APPENDIX_PROMPT_VERSION: 51}
 
-    assert ports._persistent_prompt_version(context, original) == 48
-    assert original[APPENDIX_FIELD][APPENDIX_PROMPT_VERSION] == 48
+    assert ports._persistent_prompt_version(context, original) == 55
+    assert original[APPENDIX_FIELD][APPENDIX_PROMPT_VERSION] == 55
     assert context.mongo_db_cache.updated[-1][1][
-        f"APPENDIX.{APPENDIX_PROMPT_VERSION}"] == 48
+        f"APPENDIX.{APPENDIX_PROMPT_VERSION}"] == 55
 
 
 def test_v4_archive_failure_continues_existing_persistent_retry_round():
@@ -892,7 +892,7 @@ def test_v4_adapter_core_subset_validation_failure_retries_with_feedback():
     assert ports.statistics["validation_errors"] == 1
 
 
-def test_v4_debug_prompt_catalog_exposes_news_versions_but_samples_v48_only():
+def test_v4_debug_prompt_catalog_exposes_news_versions_but_samples_v55_only():
     ports = EventV4PipelinePorts(
         FakeRegistry(FakeContext()), FakeClientManager(),
         archive_repository=FakeArchiveRepository(),
@@ -905,7 +905,7 @@ def test_v4_debug_prompt_catalog_exposes_news_versions_but_samples_v48_only():
 
     assert set(table) == {48, 54, 55}
     assert "核心子集" in table[48]
-    assert list(ports._prompt_table) == [48]
+    assert list(ports._prompt_table) == [55]
 
 
 class FakeShadowRecorder:

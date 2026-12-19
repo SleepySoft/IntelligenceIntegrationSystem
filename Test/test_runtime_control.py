@@ -180,10 +180,10 @@ def test_control_panel_page_renders():
     assert "运行控制" in resp.get_data(as_text=True)
 
 
-def test_prompt_endpoint_serves_only_current_v48():
+def test_prompt_endpoint_serves_current_v55():
     app = _build_app(RuntimeControlState())
     client = _logged_in_client(app)
-    resp = client.get("/api/prompts/48")
+    resp = client.get("/api/prompts/55")
     assert resp.status_code == 200
     assert "Not configured" not in resp.get_data(as_text=True)
     for version in (41, 53, 99):

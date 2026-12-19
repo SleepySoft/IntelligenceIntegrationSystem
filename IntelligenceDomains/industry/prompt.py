@@ -27,7 +27,7 @@ INDUSTRY_PROMPT_V6_VERSION = 6
 INDUSTRY_PROMPT_V7_VERSION = 7
 INDUSTRY_PROMPT_V8_VERSION = 8
 INDUSTRY_PROMPT_V9_VERSION = 9
-INDUSTRY_PRODUCTION_PROMPT_VERSION = INDUSTRY_PROMPT_V2_VERSION
+INDUSTRY_PRODUCTION_PROMPT_VERSION = INDUSTRY_PROMPT_V9_VERSION
 INDUSTRY_PROMPT_VERSION = INDUSTRY_PROMPT_V7_VERSION
 INDUSTRY_PROTOCOL = "industry_core_subset_levels_v1"
 
@@ -543,7 +543,7 @@ def build_industry_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY, *,
             name=v2_protocol,
             validate_result=lambda raw: validate_industry_core_result(
                 raw, registry=registry, text_recovery=True),
-            description="行业 v2：严格校验后仅对四个展示字段提供有限长度容差",
+            description="行业 v2/v9：严格校验后仅对四个展示字段提供有限长度容差",
         ))
     catalog.register_prompt(
         INDUSTRY_BASELINE_PROMPT_VERSION,
@@ -556,8 +556,8 @@ def build_industry_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY, *,
         INDUSTRY_PROMPT_V2_VERSION,
         build_industry_prompt_v2(registry),
         protocol=v2_protocol,
-        # v2 于 2026-11-12 重新成为唯一正式版本，用于 25% 同模型 A/A 稳定性实验。
-        sampling=True,
+        sampling=False,
+        shadow_only=True,
     )
     catalog.register_prompt(
         INDUSTRY_PROMPT_V3_VERSION,
@@ -605,8 +605,7 @@ def build_industry_prompt_catalog(registry=DEFAULT_EVENT_REGISTRY, *,
         INDUSTRY_PROMPT_V9_VERSION,
         build_industry_prompt_v9(registry),
         protocol=v2_protocol,
-        sampling=False,
-        shadow_only=True,
+        sampling=True,
     )
     return catalog
 

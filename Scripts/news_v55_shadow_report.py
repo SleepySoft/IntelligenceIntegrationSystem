@@ -20,7 +20,8 @@ from ServiceComponent.intelligence_contracts import (
     APPENDIX_AI_MODEL, APPENDIX_EXTRACTION_QUALITY, APPENDIX_FIELD, APPENDIX_PROMPT_VERSION,
 )
 
-EXP = "news-v48-v55-r1-20261218"
+CURRENT = ("news-v55-v48-r1-20261219", 55, 48)
+PREVIOUS = ("news-v48-v55-r1-20261218", 48, 55)
 CAT = create_domain().prompt_catalog
 
 
@@ -61,7 +62,7 @@ def summarize(rows):
                 usage_known=sum(r["tokens"] is not None for r in rows))
 
 
-def report(db):
+def report(db, exp=CURRENT[0], primary=CURRENT[1], shadow=CURRENT[2]):
     path = Path(DATA_PATH).resolve()
     with sqlite3.connect((path/"analysis_stats.db").as_uri()+"?mode=ro", uri=True) as conn:
         conn.row_factory = sqlite3.Row
@@ -72,20 +73,20 @@ def report(db):
             LEFT JOIN obs.ai_calls o USING(request_id)
             WHERE a.domain_name='news' AND a.uuid IN (
                 SELECT uuid FROM attempts WHERE domain_name='news' AND shadow=1
-                    AND prompt_version=55 AND experiment_id=?
-            ) AND ((shadow=0 AND prompt_version=48) OR (shadow=1 AND experiment_id=? AND prompt_version=55))
+                    AND prompt_version=? AND experiment_id=?
+            ) AND ((shadow=0 AND prompt_version=?) OR (shadow=1 AND experiment_id=? AND prompt_version=?))
             ORDER BY a.id
-        """, (EXP, EXP)).fetchall()
-    first = {48: {}, 55: {}}
+        """, (shadow, exp, primary, exp, shadow)).fetchall()
+    first = {primary: {}, shadow: {}}
     for r in rows:
         first[r["prompt_version"]].setdefault(r["uuid"], r)
-    pairs = [u for u, s in first[55].items() if u in first[48]
-             and all(s[k] and first[48][u][k] == s[k] for k in ("ai_model", "client_name"))]
-    query = dict(domain_name="news", experiment_id=EXP, primary_prompt_version=48,
-                 shadow_prompt_version=55, source_uuid={"$in": list(first[55])},
-                 primary_prompt_sha256=hashlib.sha256(CAT.text_for(48).encode()).hexdigest(),
-                 shadow_prompt_sha256=hashlib.sha256(CAT.text_for(55).encode()).hexdigest())
-    routes, totals, seen = Counter(), {48: Counter(), 55: Counter()}, set()
+    pairs = [u for u, s in first[shadow].items() if u in first[primary]
+             and all(s[k] and first[primary][u][k] == s[k] for k in ("ai_model", "client_name"))]
+    query = dict(domain_name="news", experiment_id=exp, primary_prompt_version=primary,
+                 shadow_prompt_version=shadow, source_uuid={"$in": list(first[shadow])},
+                 primary_prompt_sha256=hashlib.sha256(CAT.text_for(primary).encode()).hexdigest(),
+                 shadow_prompt_sha256=hashlib.sha256(CAT.text_for(shadow).encode()).hexdigest())
+    routes, totals, seen = Counter(), {primary: Counter(), shadow: Counter()}, set()
     review = []
     for s in db.analysis_shadow.find(query):
         uid = s["source_uuid"]
@@ -94,7 +95,7 @@ def report(db):
             continue
         p = db.intelligence_v4_archived.find_one({"UUID": uid}) or db.intelligence_v4_low_value.find_one({"UUID": uid})
         meta = (p or {}).get(APPENDIX_FIELD, {})
-        if meta.get(APPENDIX_AI_MODEL) != s["ai_model"] or meta.get(APPENDIX_PROMPT_VERSION) != 48:
+        if meta.get(APPENDIX_AI_MODEL) != s["ai_model"] or meta.get(APPENDIX_PROMPT_VERSION) != primary:
             continue
         seen.add(uid)
         a = s["analysis"]
@@ -104,11 +105,11 @@ def report(db):
         if "NonIntelligence" not in (p["TAXONOMY"], a["TAXONOMY"]):
             left = metrics(p, meta.get(APPENDIX_EXTRACTION_QUALITY))
             right = metrics(a, s.get("extraction_quality"))
-            totals[48].update(left)
-            totals[55].update(right)
+            totals[primary].update(left)
+            totals[shadow].update(right)
             if right["events"] < left["events"] or right["predicate_hits"] < right["predicates"]:
                 review.append(uid)
-    return dict(experiment=EXP, all_shadow=summarize(list(first[55].values())),
+    return dict(experiment=exp, all_shadow=summarize(list(first[shadow].values())),
                 paired_first={v: summarize([first[v][u] for u in pairs]) for v in first},
                 matched_archives=len(seen), routes=routes, valuable_totals=totals, review=sorted(set(review)))
 
@@ -116,9 +117,11 @@ def report(db):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay", action="store_true")
-    if parser.parse_args().replay:
+    parser.add_argument("--previous", action="store_true", help="查看切换前的 v48 → v55 实验")
+    args = parser.parse_args()
+    if args.replay:
         result = replay()
     else:
         with MongoClient("localhost", serverSelectionTimeoutMS=3000) as client:
-            result = report(client.IntelligenceIntegrationSystem)
+            result = report(client.IntelligenceIntegrationSystem, *(PREVIOUS if args.previous else CURRENT))
     print(json.dumps(result, ensure_ascii=False, indent=2))

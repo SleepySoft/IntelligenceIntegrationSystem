@@ -6,7 +6,7 @@ Event V4 在 V2 分析结果上只增加 ``EVENT_EXTRACTION``。事件、人物�
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 from event_engine.extraction import (
     EventExtractionResult,
@@ -172,6 +172,15 @@ class AnalysisResultV4(StrictModel):
         if missing:
             raise ValueError(f"valuable intelligence missing fields: {', '.join(missing)}")
         return self
+
+
+class NewsR1Result(AnalysisResultV4):
+    """新闻 R1 恢复结果与归档共用的展示字段上限。"""
+    EVENT_TITLE: str | None = Field(None, min_length=1, max_length=48)
+    EVENT_BRIEF: str | None = Field(None, min_length=1, max_length=160)
+    REASON: str | None = Field(None, max_length=140)
+    IMPACT: str | None = Field(None, min_length=1, max_length=140)
+    _recovery_tag: str = PrivateAttr(default="")
 
 
 def validate_analysis_result_v4(data: Any) -> AnalysisResultV4:

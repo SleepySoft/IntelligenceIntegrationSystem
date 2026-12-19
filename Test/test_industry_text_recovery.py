@@ -66,7 +66,7 @@ def test_storage_and_tracing():
     registry, contexts = _make_registry(repository)
     assert registry.require("industry").subsystems.shadow.sample_rate == 0.05
     news = registry.require("news").subsystems.shadow
-    assert news.enabled and news.versions == (55,) and news.sample_rate == 0.02
+    assert news.enabled and news.versions == (48,) and news.sample_rate == 0.02
     stats = Mock()
     responses = [_valuable_result(EVENT_TITLE="甲"*40, EVENT_BRIEF="乙"*140)]
     ports = EventV4PipelinePorts(
