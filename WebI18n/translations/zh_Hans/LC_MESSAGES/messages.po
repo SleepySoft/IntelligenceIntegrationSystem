@@ -1954,8 +1954,8 @@ msgid "Global entity table"
 msgstr "全局实体表"
 
 #: SituationViews/templates/situation_views.html:406
-msgid "Stable entities reusable across intelligence items (ent_*)."
-msgstr "稳定、可跨情报复用的实体（ent_*）。"
+msgid "Stable entities reusable across intelligence items."
+msgstr "可跨情报复用的全局实体。"
 
 #: SituationViews/templates/situation_views.html:410
 msgid "Contextual entity table"
@@ -3007,3 +3007,9 @@ msgstr "排序："
 #~ "views. Leave empty to use the "
 #~ "default subsystem."
 #~ msgstr ""
+
+msgid "Manage canonical names and fixed aliases used by the entity graph."
+msgstr "管理实体图使用的主标准名与固定别名。"
+
+msgid "Names requiring context"
+msgstr "需结合上下文判断的名称"

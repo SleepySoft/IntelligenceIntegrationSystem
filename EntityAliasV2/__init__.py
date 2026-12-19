@@ -1,6 +1,6 @@
 """EntityAlias V2：基于 SQLite 的类型化实体别名候选服务。
 
-V2 与现有 :mod:`EntityAlias` 完全隔离，不读取其 JSONL，也不参与 IIS 组合根装配。
+V2 事实库独立于 V1 JSONL，通过 iis_integration 装配生产解析与影子观察。
 """
 
 from .model import (

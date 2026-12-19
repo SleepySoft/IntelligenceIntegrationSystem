@@ -16,6 +16,7 @@ waitress
 pymongo==4.13.0
 pydantic==2.11.5
 PyYAML>=6.0,<7
+opencc-python-reimplemented==0.1.7
 bcrypt
 
 openai

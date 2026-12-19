@@ -1,0 +1,22 @@
+[
+  {"qid":"Q1491004","type":"person","direct":["莎拉·杜特尔特"]},
+  {"qid":"Q796885","type":"person","direct":["加迪·埃森科特"],"context":["艾森科特"]},
+  {"qid":"Q3874799","type":"person","context":["泽连斯基"]},
+  {"qid":"Q37470","type":"organization","direct":["联合国安理会","聯合國安理會","UN Security Council"]},
+  {"qid":"Q58967","type":"organization","direct":["以色列国防军","以色列军队","以色列國防軍"]},
+  {"qid":"Q133396","type":"organization","direct":["以色列议会","Knesset"]},
+  {"qid":"Q271110","type":"organization","direct":["伊朗革命卫队"]},
+  {"qid":"Q623906","type":"organization","direct":["韩国最高法院"]},
+  {"qid":"Q160805","type":"organization","direct":["联合国驻黎巴嫩临时部队","联黎部队","UNIFIL"]},
+  {"qid":"Q217810","type":"organization","direct":["美国能源部","ABD Enerji Bakanlığı"]},
+  {"qid":"Q851","type":"geopolitical_entity","direct":["沙特"]},
+  {"qid":"Q478214","type":"organization","previous_type":"product","direct":["特斯拉"]},
+  {"qid":"Q20718","type":"organization","direct":["三星电子"]},
+  {"qid":"Q1190574","type":"organization","direct":["日本政府"]},
+  {"qid":"Q1146492","type":"organization","direct":["俄罗斯国防部"]},
+  {"qid":"Q8880","type":"organization","direct":["欧盟委员会"]},
+  {"qid":"Q458","type":"organization","direct":["欧盟"]},
+  {"qid":"Q2495362","type":"organization","direct":["美国众议院情报委员会"]},
+  {"qid":"Q7891260","type":"organization","direct":["美国参议院银行委员会"]},
+  {"qid":"Q713418","type":"organization","direct":["台积电","台積電"]}
+]

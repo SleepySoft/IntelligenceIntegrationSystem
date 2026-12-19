@@ -359,6 +359,7 @@ def start_intelligence_hub_service(config) -> Tuple[HubApplication, Intelligence
 
     # V2 事实服务由影子观察和正式解析共用；正式路由仍可一键退回 shadow。
     entity_alias_v2_service = None
+    alias_management = entity_alias_service
     entity_registry = entity_alias_service
     try:
         from EntityAliasV2.iis_integration import (
@@ -384,6 +385,11 @@ def start_intelligence_hub_service(config) -> Tuple[HubApplication, Intelligence
             services["entity_alias_v2"] = entity_alias_v2_service
         entity_registry = create_production_registry(
             config, service=entity_alias_v2_service, legacy=entity_alias_service)
+        if entity_registry.mode != "shadow" and entity_registry.v2 is not None:
+            from EntityAliasV2.management import AliasManagement
+            alias_management = AliasManagement(entity_registry)
+            for _ctx in domain_resources.enabled_domains():
+                _ctx.event_v4_query_engine.typed_alias_expander = alias_management.expand_for_field
     except Exception:
         logger.exception("EntityAliasV2 装配失败，正式解析退回 V1。")
 
@@ -409,7 +415,7 @@ def start_intelligence_hub_service(config) -> Tuple[HubApplication, Intelligence
             config=config,
             domain_resources=domain_resources,
             entity_resolution_service=entity_resolution_service,
-            entity_alias_service=entity_alias_service,
+            entity_alias_service=alias_management,
             export_root=EXPORT_PATH,
             data_root=DATA_PATH,
         )
@@ -593,7 +599,7 @@ def start_intelligence_hub_service(config) -> Tuple[HubApplication, Intelligence
             logger.exception("向量子系统 Web 挂载失败，IIS 主服务继续运行。")
 
     # 实体别名 Web API 复用已注入分析主链的同一服务实例。
-    if entity_alias_service is not None:
+    if alias_management is not None:
         try:
             from EntityAlias.iis_integration import mount_to_iis as mount_entity_alias
             mount_entity_alias(
@@ -601,7 +607,7 @@ def start_intelligence_hub_service(config) -> Tuple[HubApplication, Intelligence
                 config=config,
                 wrapper=hub_service.access_manager.login_required,
                 vector_client=vector_handles.vector_client if vector_handles else None,
-                service=entity_alias_service,
+                service=alias_management,
             )
         except Exception:
             logger.exception("EntityAlias Web 挂载失败，IIS 主服务继续运行。")
@@ -630,7 +636,7 @@ def start_intelligence_hub_service(config) -> Tuple[HubApplication, Intelligence
             dashboard=situation_scope,
             public_scoped=views_public_access,
             entity_resolution_service=entity_resolution_service,
-            entity_alias_service=entity_alias_service,
+            entity_alias_service=alias_management,
         )
     except Exception:
         logger.exception("态势视图模块加载失败，IIS 主服务继续运行。")

@@ -61,7 +61,7 @@ def install_web_i18n(app: Flask, settings: Mapping[str, Any] | None = None) -> B
         if enabled:
             query_value = request.args.get("lang")
             selected_tag = _canonical_supported_tag(query_value, supported_locales)
-            if query_value and selected_tag:
+            if query_value and selected_tag and app.secret_key:
                 session[_SESSION_KEY] = selected_tag
                 session.permanent = True
 

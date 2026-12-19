@@ -64,7 +64,7 @@ def stable_short_ids(node_ids: Iterable[str]) -> dict[str, str]:
     result: dict[str, str] = {}
     owners: dict[str, str] = {}
     for node_id in sorted(set(str(value) for value in node_ids)):
-        prefix = "E" if node_id.startswith("ent_") else (
+        prefix = "E" if node_id.startswith(("ent_", "ent2_")) else (
             "C" if node_id.startswith("ctx_") else "S")
         digest = hashlib.sha256(node_id.encode("utf-8")).hexdigest()
         length = 10

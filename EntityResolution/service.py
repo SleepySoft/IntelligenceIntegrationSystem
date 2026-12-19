@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import uuid
 from dataclasses import dataclass
@@ -11,6 +12,9 @@ from typing import Any, Callable, Iterable
 from EntityAlias.normalize import normalize_name
 
 from .model import EntityRef, ResolutionError
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -83,6 +87,18 @@ class EntityResolutionService:
                     "status": exact.get("status"),
                     "method": exact.get("method") or "fixed_alias",
                 }
+        complete = getattr(self.entity_registry, "complete_window", None)
+        if callable(complete):
+            by_domain = {}
+            for req, ref in zip(requests, refs):
+                by_domain.setdefault(ref.domain_name, {})[ref.key] = req
+            for window in by_domain.values():
+                try:
+                    for key, hit in complete(window, resolved).items():
+                        if key in window:
+                            resolved.setdefault(key, hit)
+                except Exception:
+                    logger.exception("实体二次解析失败，保留首轮结果")
         return resolved
 
     def assign_global(self, ref: EntityRef, entity_id: str, *, actor: str,

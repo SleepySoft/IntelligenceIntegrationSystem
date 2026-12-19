@@ -112,20 +112,23 @@
   - `model.py`：实体 = 主标准名+`localized`（lang→该语言标准名）+别名（带 `lang`/`role`: abbr/full/former）+ `native_lang` + `type`（person/organization/country/location/animal/commodity/other/uncertain）+ `status`（unverified/verified）+ `description` + `refs`（外部标识，如 wikidata QID）；`resolve` 支持 `lang=<代码>|native` 返回对应语言标准名
   - `wikidata.py`：在线建议源（本地未命中时查 Wikidata；描述性 UA、0.5s 节流、429 退避、SQLite 缓存 7 天、代理可配）；`register_from_wikidata` 预填多语言数据补录回本地
   - `index.py`：精确索引 + bigram 倒排预过滤（≥2 万名字自动启用）；容量实测与拐点见 README
-  - `web.py`：`/entity-alias/` Blueprint（resolve/lookup/entities CRUD API）；登录用户通过 `/entity-alias/manage` 独立管理全局 `ent_*`、固定别名和主标准名，标准名切换保留旧名称；该页不管理 `ctx_*` 或 EntityRef 解析，删除也不级联清理解析引用
+  - `web.py`：`/entity-alias/` Blueprint（resolve/lookup/entities CRUD API）；登录用户通过 `/entity-alias/manage` 独立管理全局 `ent2_*`（兼容 `ent_*`）、固定别名和主标准名，标准名切换保留旧名称；该页不管理 `ctx_*` 或 EntityRef 解析，删除也不级联清理解析引用
   - 设计/容量/改进文档：`doc/20261016_entity_alias_subsystem.md`
   - `data/`：git 管理的别名数据（JSONL）；`skill/SKILL.md`：AI 调用方指南
   - 查询时展开：挂载后组合根把 `expand_names` 注入各领域 `EventV4QueryEngine.alias_expander`，实体过滤（PEOPLE/LOCATION/ORGANIZATION）自动展开为全别名 `$in` 查询
   - 历史补录：`Scripts/entity_alias_backfill.py scan` 产出未注册实体工作清单 → AI 填写 `action` → `register` 执行
 
+- **`EntityAliasV2/`** — SQLite 类型化事实库。正式模式下由 `management.py` 联通实体图、别名管理与按类型查询。`window.py` 在同一领域窗口中复用首轮证据，二次推断不持久化。
+  - 定期复核高频节点按 `EntityAliasV2/README.md` 操作，使用 `Scripts/entity_graph_alias_review.py` 和 `Scripts/apply_reviewed_aliases.py`。临时称呼仅通过 EntityResolution 绑定已复核的具体引用，保留已有人工决定。
+
 - **`EntityResolution/`** — 与具体情报绑定的实体指称解析（非破坏性旁表）
   - `EntityRef = domain_name + intelligence_uuid + local_entity_id`，以 Event V4 的 `ENT*` 为稳定锚点；不改写权威 `EVENT_EXTRACTION`
-  - `service.py`：把单条或多条情报实体引用批量指定到全局 `ent_*` 或语境 `ctx_*`，支持改派、清除、审计和撤销
+  - `service.py`：把单条或多条情报实体引用批量指定到全局 `ent2_*`（兼容 `ent_*`） 或语境 `ctx_*`，支持改派、清除、审计和撤销
   - `store.py`：MongoDB 分开保存全局解析、语境实体、语境解析和审计，避免泛称污染全局固定别名
   - `iis_integration.py`：按情报域装配并注入态势实体图；模块失败时 IIS 主服务和只读图继续运行
   - `Scripts/rebuild_entity_reference_index.py`：从权威归档重建带 `local_entity_id` 的事件索引，默认 dry-run，`--apply` 写入
-  - 实体图中未解析 ref 按“名称 + 类型 + 国家”临时连接（不持久化）；人工指定的 `ent_*`/`ctx_*` 优先，可把同名误合并 ref 拆到不同标准实体
-  - 登录用户用 radio 选择目标录入全局 `ent_*` 或语境 `ctx_*` 表；登记和消歧是独立、可连续执行的动作，登记不接收情报 UUID，消歧可多选具体情报引用并指向刚登记或已有的目标
+  - 实体图中未解析 ref 按“名称 + 类型 + 国家”临时连接（不持久化）；人工指定的 `ent2_*`/`ent_*`/`ctx_*` 优先，可把同名误合并 ref 拆到不同标准实体
+  - 登录用户用 radio 选择目标录入全局 `ent2_*`（兼容 `ent_*`） 或语境 `ctx_*` 表；登记和消歧是独立、可连续执行的动作，登记不接收情报 UUID，消歧可多选具体情报引用并指向刚登记或已有的目标
   - 设计与实施说明：`doc/20261021_entity_identity_resolution_and_wiki_design.md`、`doc/20261021_entity_resolution_implementation_plan.md`
 
 - **`VectorDB/`** — 向量数据库服务

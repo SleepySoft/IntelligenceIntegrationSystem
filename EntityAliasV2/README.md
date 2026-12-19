@@ -56,15 +56,16 @@ service = EntityAliasV2Service(store)
 
 ## 正式解析策略
 
-事实层的 `verified/unverified` 与单次名称绑定是两个判断。生产适配器当前只接受：
+事实层的 `verified/unverified` 与单次名称绑定是两个判断。生产适配器首轮接受：
 
 - V2 原本已返回 `resolved` 的唯一直接名称；
 - 唯一、类型匹配、带 Wikidata QID 的直接名称，即使实体仍是 `unverified`；
 - 唯一、带 Wikidata QID、长度不少于 2 且请求携带 ISO 国家上下文的人物简称。
 
-同名同类型多候选、类型冲突、缺少类型、缺少国家上下文的人物简称，以及所有
-`context_required` 的组织/地点/转喻仍然弃权。这个规则是首版安全边界，不会批量改写事实库，
-后续可根据具体误合并/漏合并样本调整。
+第二轮仅在同一次查询、同一领域内取首轮证据。简繁等价的直接名可以独立绑定。
+带国家职务的人名需要对应候选已经出现在窗口中。缺国别的人物上下文别名还要求
+候选有唯一国家证据，并满足名称长度和形态要求。类型冲突、候选不唯一、国别矛盾
+时不追加绑定。人工指定优先，二次推断不会写回事实库或参与下一次推断。
 
 配置示例：
 
@@ -84,12 +85,21 @@ optional_subsystems:
 - `prefer_v2`：V2 命中优先，未命中或弃权时回退 V1；
 - `v2_only`：正式解析只使用 V2，适合完成观察后收口。
 
-## 当前边界
+## 管理与复核
 
-- 没有 V1 导入器，这是有意设计。
-- 没有 Web/API、模糊/向量查询。
-- 上下文策略目前只处理带国家码的唯一人物别名；复杂语义仍交还给人工解析。
-- 查询时别名展开和管理 Web 仍由 V1 承担；V2 正式入口当前是 EntityResolution 及其实体图消费者。
+正式模式下，实体图的全局搜索、固定别名和管理页共用 V2。prefer_v2 保留 V1
+旧 ID 的读写路径。查询展开只使用同类型无歧义的可信直接名称。编辑固定别名保留
+未提升的上下文名称。单篇人工改派仍走 EntityResolution。
+
+将完整实体图接口响应保存为 graph.json 后，可离线导出高频未解析节点及其关系。
+先核对原文、类型和外部 ID。特定语境的名称只对具体引用改派，稳定名称可加入
+`reviewed_names.json`。下列预演命令只使用内存副本。加 `--apply` 先备份再写入，
+有同类型名称冲突则整批回滚。未登记的 QID 跳过，脚本可重复运行。
+
+```bash
+python Scripts/entity_graph_alias_review.py graph.json --min-articles 3
+python Scripts/apply_reviewed_aliases.py _data/entity_alias_v2/entities.db
+```
 
 ## IIS Shadow
 
@@ -101,9 +111,9 @@ optional_subsystems:
 - 内存队列：`EntityAliasV2ShadowEnrichment`
 
 以上资源都不与 V1 共享。是否注入 EntityResolution 仅由 `entity_alias_v2.mode` 决定，shadow
-开关本身不会改变正式结果。V2 不注入查询展开、Web 管理页或权威归档。Wikidata 唯一精确同名候选只会创建 `unverified` 实体；Wikidata aliases
+开关本身不会改变正式结果。V2 不改写权威归档。Wikidata 唯一精确同名候选只会创建 `unverified` 实体；Wikidata aliases
 默认标为 `context_required`。同一 QID 后续出现不同 canonical type 时记为 `type_conflict`，
-不会修改已有实体类型或建立第二个实体。补录终态写入持久化 ledger，服务重启不会重复查询。
+不会修改已有实体类型或建立第二个实体。补录结果按名称和类型记入 ledger。失败冷却 1 天，未命中、歧义及类型冲突冷却 30 天，之后再次遇到才重查。
 
 只读查看影子进度：
 

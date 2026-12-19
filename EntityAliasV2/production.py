@@ -73,6 +73,10 @@ class EntityAliasV2ProductionAdapter:
             "method": method,
         }
 
+    def complete_window(self, requests, hits):
+        from .window import complete_window
+        return complete_window(self, requests, hits)
+
     def _trusted_external(self, entity: dict[str, Any] | None) -> bool:
         return bool(
             self.policy.trust_wikidata
@@ -111,6 +115,11 @@ class EntityRegistryRouter:
             surface = str(request.get("surface") or "").strip()
             return self.legacy.resolve(surface) if surface else None
         return None
+
+    def complete_window(self, requests, hits):
+        if self.mode != "shadow" and self.v2 is not None:
+            return self.v2.complete_window(requests, hits)
+        return {}
 
     def resolve(self, name: str):
         """兼容尚未传类型/上下文的旧调用；V2 不在缺少证据时猜测。"""

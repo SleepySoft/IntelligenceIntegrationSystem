@@ -36,8 +36,11 @@ def main() -> int:
         db_name="IntelligenceIntegrationSystem",
     )
     aliases = create_entity_alias(config)
+    from EntityAliasV2.iis_integration import create_entity_alias_v2, create_production_registry
+    registry = create_production_registry(
+        config, service=create_entity_alias_v2(config), legacy=aliases)
     resolution = create_entity_resolution(
-        domain_resources=resources, entity_registry=aliases)
+        domain_resources=resources, entity_registry=registry)
     dumper = create_snapshot_dumper(
         config=config,
         domain_resources=resources,

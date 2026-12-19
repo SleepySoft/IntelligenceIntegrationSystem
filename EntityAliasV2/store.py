@@ -169,8 +169,14 @@ class SQLiteAliasV2Store:
         updated_at: str,
         names: Iterable[EntityName],
         refs: dict[str, str],
+        expected_updated_at: str | None = None,
     ) -> EntityRecord:
         with self.transaction():
+            if expected_updated_at is not None:
+                current = self._connection.execute(
+                    "SELECT updated_at FROM entities WHERE id=?", (entity_id,)).fetchone()
+                if current and current[0] != expected_updated_at:
+                    raise AliasV2Error("实体已更新，请刷新后重试", "conflict")
             cursor = self._connection.execute(
                 """UPDATE entities
                    SET canonical_type = ?, status = ?, description = ?,
@@ -233,6 +239,23 @@ class SQLiteAliasV2Store:
                 ).fetchall()
             return [self._record(row) for row in rows]
 
+    def search(self, key, kind, limit, offset):
+        """先按名称筛选，再对实体分页，避免加载整个库。"""
+        sql = " FROM entities e WHERE 1=1"
+        params = []
+        if kind:
+            sql += " AND e.canonical_type=?"
+            params.append(kind)
+        if key:
+            sql += " AND e.id IN (SELECT entity_id FROM entity_names WHERE instr(normalized_name, ?)>0)"
+            params.append(key)
+        with self._lock:
+            total = self._connection.execute("SELECT COUNT(*)" + sql, params).fetchone()[0]
+            rows = self._connection.execute(
+                "SELECT e.*" + sql + " ORDER BY updated_at DESC, id LIMIT ? OFFSET ?",
+                [*params, limit, offset]).fetchall()
+            return total, [self._record(row) for row in rows]
+
     def find_by_name(
         self, normalized_name: str, *, canonical_type: str | None = None,
     ) -> list[tuple[EntityRecord, EntityName]]:
@@ -244,7 +267,7 @@ class SQLiteAliasV2Store:
                    n.lang AS matched_lang, n.kind AS matched_kind,
                    n.role AS matched_role, n.resolution AS matched_resolution,
                    e.*
-            FROM entity_names AS n
+            FROM entity_names AS n INDEXED BY entity_names_normalized
             JOIN entities AS e ON e.id = n.entity_id
             WHERE n.normalized_name = ?
         """
@@ -319,7 +342,11 @@ class _Transaction:
 
     def __enter__(self):
         self.store._lock.acquire()
-        self.store._connection.execute("BEGIN IMMEDIATE")
+        try:
+            self.store._connection.execute("BEGIN IMMEDIATE")
+        except Exception:
+            self.store._lock.release()
+            raise
         return self
 
     def __exit__(self, exc_type, exc, traceback):

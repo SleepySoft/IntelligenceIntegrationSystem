@@ -332,6 +332,7 @@ class EntityAliasV2Service:
                     entity.native_lang if native_lang is None else native_lang),
                 updated_at=now,
                 names=final_names,
+                expected_updated_at=entity.updated_at,
                 refs=entity.refs if refs is None else refs,
             )
         except sqlite3.IntegrityError as exc:

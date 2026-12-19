@@ -141,7 +141,7 @@ class MongoResolutionStore:
         )
 
     def list_references(self, target_id: str, *, limit: int = 200) -> list[dict[str, Any]]:
-        if target_id.startswith("ent_"):
+        if target_id.startswith(("ent_", "ent2_")):
             cursor = self.global_resolutions.find(
                 {"target_entity_id": target_id}, {"_id": 0}).limit(limit)
         else:

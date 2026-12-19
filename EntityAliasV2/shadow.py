@@ -141,16 +141,22 @@ class EntityAliasV2ShadowStore:
             )
 
     def should_enrich(self, surface: str, canonical_type: str) -> bool:
-        """终态结果跨重启去重；只有 failed 可在下一次启动重试。"""
+        """仅再次遇到名称且负缓存过期时才重查，不批量重放历史积压。"""
 
         key = normalize_name(surface)
         with self._lock:
             row = self._connection.execute(
-                """SELECT status FROM enrichment_ledger
+                """SELECT status, updated_at FROM enrichment_ledger
                    WHERE normalized_surface = ? AND canonical_type = ?""",
                 (key, canonical_type),
             ).fetchone()
-        return row is None or row["status"] == "failed"
+        if row is None:
+            return True
+        days = {"failed": 1, "ambiguous": 30, "not_found": 30, "type_conflict": 30}
+        if row["status"] not in days:
+            return False
+        since = dt.datetime.fromisoformat(row["updated_at"])
+        return dt.datetime.now(dt.timezone.utc) - since >= dt.timedelta(days=days[row["status"]])
 
     def record_enrichment(
         self,
@@ -445,6 +451,11 @@ class EntityAliasV2ShadowExtension(HubPlugin):
         prefill = self.suggester.prefill(qid, primary_lang="zh")
         if not prefill:
             return "failed", qid, "Wikidata prefill 失败"
+        # 明确描述公司时，产品提及不能抢占该公司的全局 QID。
+        description = str(prefill.get("description") or "").strip()
+        if canonical_type == "product" and re.search(
+                r"(?:公司|企業|企业|corporation|company)[。.]?$", description, re.I):
+            return "type_conflict", qid, "产品引用匹配到公司，留待组织引用复核"
         aliases = []
         seen = {normalize_name(prefill.get("canonical", ""))}
         localized = {}

@@ -571,6 +571,8 @@ class SituationViewsService:
             try:
                 if self.entity_alias_service.get_entity(target_id) is None:
                     raise AliasError(f"实体不存在：{target_id}", "not_found")
+                if target_id.startswith("ent2_") and hasattr(self.entity_alias_service, "register_fixed"):
+                    return jsonify(self.entity_alias_service.register_fixed(target_id, names))
                 existing = {}
                 for name in names:
                     hit = self.entity_alias_service.resolve(name)

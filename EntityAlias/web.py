@@ -24,6 +24,8 @@ class EntityAliasWebService:
         self.service = service
 
     def mount_to_app(self, app, *, wrapper=None, url_prefix: str = "/entity-alias"):
+        from WebI18n import ensure_web_i18n
+        ensure_web_i18n(app)
         protect = wrapper or (lambda func: func)
         bp = Blueprint(
             "entity_alias", __name__,
