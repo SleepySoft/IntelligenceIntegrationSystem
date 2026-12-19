@@ -152,3 +152,31 @@ def test_v2_reference_lookup_and_snapshot_use_global_identity():
     assert store.list_references("ent2_sample") == []
     targets.find.assert_called_once_with({"target_entity_id": "ent2_sample"}, {"_id": 0})
     assert stable_short_ids(["ent2_sample"])["ent2_sample"].startswith("E_")
+
+
+def test_review_adds_missing_fact_once_and_keeps_manual_changes(data):
+    service = data[0]
+    conn = service.store._connection
+    rows = [dict(qid="Q20", type="location", canonical="甲市", direct=["甲城"]),
+            dict(local_key="乙机构", type="organization", canonical="乙机构"),
+            dict(qid="Q30", type="organization", direct=["无创建声明"])]
+    assert apply_reviews(conn, rows)
+    assert not apply_reviews(conn, rows)
+    assert service.resolve("甲城", mention_type="location").resolved.canonical == "甲市"
+    assert not service.lookup_candidates("无创建声明")
+    uid = service.resolve("乙机构", mention_type="organization").resolved.entity_id
+    service.add_alias(uid, "乙机构新名")
+    service.set_canonical(uid, "乙机构新名")
+    assert not apply_reviews(conn, rows)
+    assert service.get_entity(uid)["canonical"] == "乙机构新名"
+    with pytest.raises(ValueError):
+        apply_reviews(conn, [dict(qid="Q80", type="location", canonical="甲城")])
+    assert not service.store.find_by_ref("wikidata", "Q80")
+
+
+def test_review_rejects_string_instead_of_name_list(data):
+    service = data[0]
+    with pytest.raises(ValueError, match="名称数组"):
+        apply_reviews(service.store._connection, [
+            dict(qid="Q90", canonical="甲公司", type="organization", direct="错误输入")])
+    assert not service.store.find_by_ref("wikidata", "Q90")

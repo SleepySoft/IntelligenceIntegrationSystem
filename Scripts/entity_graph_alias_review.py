@@ -28,7 +28,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("graph", type=Path, help="完整 entity-graph 接口返回的 JSON")
     parser.add_argument("--min-articles", type=int, default=3)
+    parser.add_argument("--limit", type=int, default=0, help="按关联文章数取前 N 个，0 表示全部")
     args = parser.parse_args()
+    if args.min_articles < 1 or args.limit < 0:
+        parser.error("min-articles 应为正整数，limit 不能为负")
     payload = json.loads(args.graph.read_text(encoding="utf-8"))
-    for item in review_items(payload, args.min_articles):
+    for index, item in enumerate(review_items(payload, args.min_articles)):
+        if args.limit and index >= args.limit:
+            break
         print(json.dumps(item, ensure_ascii=False))

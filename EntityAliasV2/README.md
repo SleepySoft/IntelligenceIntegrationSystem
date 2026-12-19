@@ -94,12 +94,34 @@ optional_subsystems:
 将完整实体图接口响应保存为 graph.json 后，可离线导出高频未解析节点及其关系。
 先核对原文、类型和外部 ID。特定语境的名称只对具体引用改派，稳定名称可加入
 `reviewed_names.json`。下列预演命令只使用内存副本。加 `--apply` 先备份再写入，
-有同类型名称冲突则整批回滚。未登记的 QID 跳过，脚本可重复运行。
+有同类型名称冲突则整批回滚。仅声明 `qid` 的记录在实体缺失时跳过。需要新建时显式增加 `canonical`，
+使用本地 Wikidata 缓存核准的 `qid` 或独立的 `local_key`，二选一。没有 QID 时不要猜。
+新增实体标记为 verified，已有实体保留核实状态。脚本可重复运行。
+
+### Agent 定期复核
+
+默认只看新闻实体图中至少涉及三篇文章、仍按名称展示的人物、组织、地缘实体和地点。
+每轮先统计总量，量大时可加 `--limit 50` 优先处理最常见项。文件仅存本地。
+在项目根目录使用 iis 环境执行以下命令。
 
 ```bash
-python Scripts/entity_graph_alias_review.py graph.json --min-articles 3
+work=$(mktemp -d)
+curl -fsS http://127.0.0.1:5000/situation/api/scoped/entity-graph -o "$work/graph.json"
+python Scripts/entity_graph_alias_review.py "$work/graph.json" --min-articles 3 > "$work/pending.jsonl"
+wc -l "$work/pending.jsonl"
 python Scripts/apply_reviewed_aliases.py _data/entity_alias_v2/entities.db
 ```
+
+1. 检查图的时间范围、领域和截断标记。使用同窗口的 `SituationViewEngine.entity_graph_references`
+   对照每条引用的文章、名称、类型、国家和相邻关系。已有人工决定优先。
+2. 稳定身份按上面的事实库流程复核，确认预演清单无误后加 `--apply` 写入。
+   同名、借代或只在特定事件中等价的名称不要登记为固定别名。
+3. 具体引用先用 `EntityResolutionService.search_contextual` 查已有目标，必要时再
+   `create_contextual`。按 `domain_name + intelligence_uuid + local_entity_id` 检查
+   归档与现有分配，使用 `assign_many` 明确记录 actor 和 reason。保留 decision_id 以便
+   `undo`。依据不足时保留原节点，避免只为清空清单而合并。
+4. 重新请求图并复跑清单。分别记录实体库改动、引用数、未决数和服务健康。
+   运行时审计、快照及数据库备份不入 Git，提交经过复核的名称及相关代码。
 
 ## IIS Shadow
 
