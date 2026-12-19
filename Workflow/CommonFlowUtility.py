@@ -10,6 +10,7 @@ from logging import Logger
 from GlobalConfig import DEFAULT_COLLECTOR_TOKEN
 from IntelligenceCrawler.CrawlPipeline import format_exception_with_traceback
 from IntelligenceHub import CollectedData
+from Scrubber.source_cleaners import clean_content
 from PyLoggingBackend.LogUtility import get_tls_logger
 from Workflow.CollectorSubmission import post_collected_intelligence, normalize_collect_response
 from Tools.ProcessCotrolException import ProcessSkip, ProcessProblem, ProcessIgnore
@@ -139,7 +140,11 @@ class CrawlContext:
 
         if self._submit_collected_data:
             self.logger.info(f"Submit collected data to: {self.i_hub_url}")
-            result = self._submit_collected_data(self.i_hub_url, collected_data, 10)
+            # 两套采集流程共用此出口。只改发送副本，缓存重试始终从原文开始。
+            cleaned = clean_content(self.flow_name, collected_data.informant, collected_data.content, self.logger)
+            payload = (collected_data.model_copy(update={"content": cleaned})
+                       if cleaned != collected_data.content else collected_data)
+            result = self._submit_collected_data(self.i_hub_url, payload, 10)
             status, reason = normalize_collect_response(result)
 
             if status == 'rejected':
