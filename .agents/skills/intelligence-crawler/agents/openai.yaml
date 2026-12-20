@@ -1,0 +1,4 @@
+interface:
+  display_name: "IntelligenceCrawler 爬虫框架"
+  short_description: "使用与扩展爬虫管线，定位正文截断、动作失败和采集量异常"
+  default_prompt: "使用 $intelligence-crawler 检查当前采集流程，复现问题并验证修复。"
