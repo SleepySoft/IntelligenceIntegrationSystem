@@ -1,4 +1,4 @@
-"""仅匹配由站内链接组成的 Related topics 区块。"""
+"""清理模式：只删除 Related topics 标题及紧随的站内 /news/ 链接列表，保留后续正文。"""
 import re
 
 

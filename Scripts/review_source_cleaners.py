@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
+from importlib import import_module
 import logging
 from pathlib import Path
 import sys
@@ -69,7 +70,14 @@ def main():
     parser.add_argument("--since", type=parse_time)
     parser.add_argument("--until", type=parse_time, default=datetime.now(timezone.utc))
     parser.add_argument("--tokens", action="store_true", help="使用可选 tiktoken cl100k_base 估算")
+    parser.add_argument("--list-plugins", action="store_true", help="列出任务、主机、脚本及清理模式，不连接数据库")
     args = parser.parse_args()
+    if args.list_plugins:
+        for name, hosts in sorted(PLUGINS.items()):
+            plugin = import_module(f"Scrubber.source_cleaners.{name}")
+            print(f"{name}  {', '.join(hosts)}  Scrubber/source_cleaners/{name}.py")
+            print("  " + " ".join((plugin.__doc__ or "").split()))
+        return
     start = args.since or args.until - timedelta(days=7)
     if start >= args.until or args.patterns < 0:
         parser.error("请检查时间窗口或重复行数量")

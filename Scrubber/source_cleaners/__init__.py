@@ -6,11 +6,18 @@ from urllib.parse import urlsplit
 
 # 显式注册，不能用远端 URL 或采集参数拼接任意模块路径。
 PLUGINS = {
-    "elpais": ("elpais.com", "cincodias.elpais.com"),
     "abc": ("www.abc.net.au",),
     "aljazeera": ("www.aljazeera.com",),
     "bbc": ("www.bbc.co.uk", "www.bbc.com"),
+    "cbc": ("www.cbc.ca",),
+    "chinanews": ("www.chinanews.com.cn",),
+    "dw": ("www.dw.com",),
+    "elpais": ("elpais.com", "cincodias.elpais.com"),
+    "france24": ("www.france24.com",),
+    "guardian": ("www.theguardian.com",),
+    "jpost": ("www.jpost.com",),
     "nhk": ("news.web.nhk",),
+    "ntv": ("www.ntv.com.tr",),
     "rfi": ("www.rfi.fr",),
 }
 

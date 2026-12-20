@@ -1,4 +1,4 @@
-"""只删除 ABC 固定分享栏、搜索推广和带活动标识的文末横幅。"""
+"""清理模式：只处理文末 Promotion 的 iView 活动横幅和同时包含分享链接、Google 偏好推广的分享栏。"""
 
 
 def clean(text: str) -> str:

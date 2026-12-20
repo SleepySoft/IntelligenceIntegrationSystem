@@ -80,3 +80,68 @@ def test_review_daily_patterns_count_articles_not_occurrences(capsys):
     assert stats["example.org"]["before"] == stats["example.org"]["after"]
     output = capsys.readouterr().out
     assert "3  Promo" in output and "Twice" not in output
+
+
+@pytest.mark.parametrize("name,extra", [
+    ("guardian", "## Comments (...)\n\nSign in or create your Guardian account to join the discussion"),
+    ("jpost", "*See more Israeli sports coverage at www.sportsrabbi.com/en*"),
+    ("ntv", "This is a modal window.\n\n- Geçerli zamana ait video URL'sini kopyala"),
+    ("france24", "Mots-clés associés à la vidéo"),
+    ("cbc", "**MORE TOP STORIES**\n\n  * [one](/news/one)\n  * [two](/news/two)"),
+    ("dw", "Send us your feedback\n\n## Your feedback"),
+    ("chinanews", "[](https://corporbank-\nsimp.icbc.com.cn/frame/web/index.html?"
+     "url=/ebankloanweb/protalpage/netLoanNewPage.jsp&height=1310&headerIndex=0)  \n---  \n  \n"),
+])
+def test_second_batch_dispatch(name, extra):
+    text = BODY + "\n\n" + extra
+    assert clean(name, text).strip() == BODY.strip()
+    assert clean(name, BODY) == BODY
+    assert clean_content(name, "https://example.org/", text, LOGGER) == text
+
+
+def test_exact_templates_preserve_text_and_unknown_variants():
+    from Scrubber.source_cleaners import chinanews, france24
+
+    for name, templates in [("chinanews", chinanews._PANELS), ("france24", [france24._PRIVACY])]:
+        for template in templates:
+            assert clean(name, template + "\n\n" + BODY) == BODY
+            changed = template.replace("\n\n", "\n\nArticle paragraph.\n\n", 1) + "\n\n" + BODY
+            assert clean(name, changed) == changed
+            short = template + "\n\nShort"
+            assert clean(name, short) == short
+
+
+@pytest.mark.parametrize("name,component", [
+    ("dw", '[](https://www.facebook.com/sharer/sharer.php?u=https://p.dw.com/p/x%3DSharingButton\n'
+     '"External link\n— share this page with\nFacebook")'),
+    ("cbc", "Duration\n\nclosed caption\n\n10:26"),
+    ("france24", "Pour afficher ce contenu YouTube, il est nécessaire d'autoriser les cookies "
+     "de mesure d'audience et de publicité."),
+    ("jpost", "For more stories from The Media Line go to [themedialine.org](https://themedialine.org/)"),
+])
+def test_inline_component_keeps_following_paragraph(name, component):
+    tail = "Confirmed details. *This is a developing story.*"
+    result = clean(name, BODY + "\n\n" + component + "\n\n" + tail)
+    assert component not in result and result.startswith(BODY) and result.endswith(tail)
+    assert clean(name, result) == result
+
+
+def test_preserve_unmarked_content():
+    for name, paragraph in [
+        ("dw", '[](https://example.org/)\n"External link — share this page with SMS")'),
+        ("guardian", "## Comments (...)\n\nSign in or create your Guardian account to join the discussion"),
+        ("ntv", "This is a modal window."),
+        ("cbc", "**MORE TOP STORIES**\n\n  * [one](/news/one)\n  * [two](/news/two)"),
+        ("france24", "Mots-clés associés à la vidéo"),
+    ]:
+        text = BODY + "\n\n" + paragraph + "\n\n" + BODY
+        assert clean(name, text) == text
+
+
+def test_registered_cleaners_document_patterns():
+    from importlib import import_module
+
+    for name in PLUGINS:
+        module = import_module("Scrubber.source_cleaners." + name)
+        assert module.__doc__.startswith("清理模式")
+        assert callable(module.clean)
