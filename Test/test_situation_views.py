@@ -1461,3 +1461,44 @@ def test_entity_graph_fully_negated_edge():
 
     edge = result["edges"][0]
     assert edge["negated_count"] == edge["support"] == 1  # 全部否定 → 前端显示 ✗
+
+
+def test_initial_graph_layout_cools_and_releases_tick_listener():
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if not shutil.which("node"):
+        pytest.skip("Node.js is required to exercise the graph layout")
+    template = Path("SituationViews/templates/situation_views.html").read_text(encoding="utf-8")
+    helper = template[template.index("const GRAPH_DRAG_ALPHA"):template.index("function renderGraph()")]
+    assert "settleInitialGraph(graphSimulation)" in template
+    assert "on('tick.initialLayout', null).alphaTarget(GRAPH_DRAG_ALPHA).restart()" in template
+    # 模拟 D3 每帧先执行一步、手动 tick 不触发监听器的约定。不同设备预算应给出相同结果。
+    script = helper + """
+    const assert = require('node:assert/strict');
+    for (const cost of [0, 10]) {
+        let now = 0, alpha = 1, target = 0, listener, steps = 0, cooledAt;
+        globalThis.performance = {now: () => now};
+        const sim = {
+            alphaTarget(value) { target = value; if (!target) cooledAt = steps; return this; },
+            on(name, fn) { assert.equal(name, 'tick.initialLayout'); listener = fn; return this; },
+            alpha: () => alpha,
+            alphaMin: () => .001,
+            tick() { steps++; now += cost; alpha += (target - alpha) * .06; }
+        };
+        settleInitialGraph(sim);
+        assert.equal(target, .25);
+        while (listener && steps < 300) {
+            const before = steps;
+            sim.tick();
+            listener();
+            assert.ok(steps - before <= (cost ? 2 : 12));
+        }
+        assert.equal(cooledAt, 100);
+        assert.equal(listener, null);
+        assert.ok(alpha < sim.alphaMin());
+    }
+    """
+    subprocess.run(["node"], input=script, text=True, check=True, timeout=10)

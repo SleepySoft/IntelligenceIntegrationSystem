@@ -1771,6 +1771,26 @@ function graphCanvasWorldPoint(event) {
     return graphTransform.invert([pointer.clientX - rect.left, pointer.clientY - rect.top]);
 }
 
+const GRAPH_DRAG_ALPHA = .25;
+
+function settleInitialGraph(simulation) {
+    // 与按住节点相同的目标温度，但不指定锚点。按迭代次数控制，避免刷新率影响布局。
+    let remaining = 100;
+    simulation.alphaTarget(GRAPH_DRAG_ALPHA).on('tick.initialLayout', () => {
+        // D3 已执行本帧第一步。手动 tick 不派发事件，额外迭代限时，给绘制和交互留出时间。
+        const deadline = performance.now() + 6;
+        for (let step = 1; ; step++) {
+            if (remaining > 0 && --remaining === 0) simulation.alphaTarget(0);
+            if (simulation.alpha() < simulation.alphaMin()) {
+                simulation.on('tick.initialLayout', null);
+                break;
+            }
+            if (step >= 12 || performance.now() >= deadline) break;
+            simulation.tick();
+        }
+    });
+}
+
 function renderGraph() {
     const canvas = $('graph-svg');
     const context = canvas.getContext('2d');
@@ -1785,6 +1805,7 @@ function renderGraph() {
     renderedGraphNodes = new Map(nodes.map(item => [item.id, item]));
     renderGraphSearchResults();
     if (graphSimulation) graphSimulation.stop();
+    graphSimulation = null;
     graphSimulationActive = graphDragActive = graphZoomActive = false;
     graphTransform = d3.zoomIdentity;
     const radius = d3.scaleSqrt()
@@ -1816,7 +1837,8 @@ function renderGraph() {
             // 拖动始终维持力导向响应；固定节点只是不被其它力移动，仍可作为锚点牵引周边。
             if (!event.active && graphSimulation) {
                 setGraphMotion('simulation', true);
-                graphSimulation.alphaTarget(.25).restart();
+                // 用户接管后，初始布局不能在拖动中途把目标温度归零。
+                graphSimulation.on('tick.initialLayout', null).alphaTarget(GRAPH_DRAG_ALPHA).restart();
             }
             const [x, y] = graphCanvasWorldPoint(event);
             node.x = x; node.y = y; node.fx = x; node.fy = y;
@@ -1845,7 +1867,12 @@ function renderGraph() {
             scheduleGraphCanvasDraw();
         });
     // drag 先注册：命中节点时由 drag 接管；未命中时 subject 返回 null，事件继续交给 zoom 平移。
-    d3.select(canvas).call(graphDragBehavior).call(graphZoomBehavior).on('dblclick.zoom', null);
+    // 大图充分展开后占地更大。按画布面积决定初始缩放，同时同步 D3 的手势坐标系。
+    const initialScale = Math.max(.65, Math.min(1, Math.sqrt(width * height / nodes.length) / 55));
+    const initialTransform = d3.zoomIdentity.translate(width / 2, height / 2)
+        .scale(initialScale).translate(-width / 2, -height / 2);
+    d3.select(canvas).interrupt().call(graphDragBehavior).call(graphZoomBehavior)
+        .on('dblclick.zoom', null).call(graphZoomBehavior.transform, initialTransform);
     canvas.ondblclick = event => {
         const hit = graphCanvasHit(event);
         if (hit?.type !== 'node' || !pinnedGraphPositions.has(hit.value.id)) return;
@@ -1896,6 +1923,7 @@ function renderGraph() {
         .alphaDecay(.06).velocityDecay(.48)
         .on('tick', scheduleGraphCanvasDraw)
         .on('end', () => setGraphMotion('simulation', false));
+    settleInitialGraph(graphSimulation);
     relabelGraphEdges = scheduleGraphCanvasDraw;
     scheduleGraphCanvasDraw();
 
